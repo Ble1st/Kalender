@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Abgerissenes Kalenderblatt mit zwei Ringösen und einem hervorgehobenen "Heute"-Feld,
+     statt eines Marken-Icons – bleibt im sicheren 66dp-Bereich des 108dp-Adaptive-Icon-Rasters. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFF7F7FB"
+        android:pathData="M30,30 a4,4 0 0,1 4,-4 h40 a4,4 0 0,1 4,4 v48 a4,4 0 0,1 -4,-4 h-40 a4,4 0 0,1 -4,4 z" />
+    <path
+        android:fillColor="#F2637D"
+        android:pathData="M30,30 a4,4 0 0,1 4,-4 h40 a4,4 0 0,1 4,4 v10 h-48 z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#232A52"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M42,20 v14 M66,20 v14" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#DCE0F2"
+        android:strokeWidth="2.5"
+        android:pathData="M38,52 h32 M38,60 h32 M38,68 h20" />
+    <path
+        android:fillColor="#F2637D"
+        android:pathData="M58,64 h12 a3,3 0 0,1 3,3 v6 a3,3 0 0,1 -3,3 h-12 a3,3 0 0,1 -3,-3 v-6 a3,3 0 0,1 3,-3 z" />
+</vector>

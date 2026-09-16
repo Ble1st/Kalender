@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Nur INTERNET für den CalDAV-Sync. Bewusst KEINE READ_CALENDAR/WRITE_CALENDAR-Berechtigung:
+         Kalender nutzt eine eigene verschlüsselte Datenbank statt des System-CalendarProvider, damit
+         keine andere App auf die Termine zugreifen kann. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:name=".KalenderApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Kalender">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Kalender">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

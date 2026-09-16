@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kalender</string>
+
+    <string name="action_back">Zurück</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_save">Speichern</string>
+    <string name="action_delete">Löschen</string>
+    <string name="action_add">Hinzufügen</string>
+    <string name="action_settings">Einstellungen</string>
+    <string name="action_info">Info</string>
+
+    <string name="month_today">Heute</string>
+    <string name="day_agenda_empty">Keine Termine an diesem Tag</string>
+
+    <string name="event_new_title">Neuer Termin</string>
+    <string name="event_edit_title">Termin bearbeiten</string>
+    <string name="event_title_label">Titel</string>
+    <string name="event_location_label">Ort</string>
+    <string name="event_description_label">Beschreibung</string>
+    <string name="event_start_label">Beginn</string>
+    <string name="event_end_label">Ende</string>
+    <string name="event_allday_label">Ganztägig</string>
+    <string name="event_calendar_label">Kalender</string>
+    <string name="event_repeat_label">Wiederholung</string>
+    <string name="event_repeat_none">Keine</string>
+    <string name="event_repeat_daily">Täglich</string>
+    <string name="event_repeat_weekly">Wöchentlich</string>
+    <string name="event_repeat_monthly">Monatlich</string>
+    <string name="event_repeat_yearly">Jährlich</string>
+    <string name="event_repeat_until_label">Wiederholung endet am</string>
+    <string name="event_delete_confirm_title">Termin löschen?</string>
+    <string name="event_delete_confirm_body">Der Termin wird auch beim nächsten Sync vom Server entfernt, falls er zu einem CalDAV-Kalender gehört.</string>
+
+    <string name="calendar_local_default_name">Lokaler Kalender</string>
+    <string name="calendar_manage_title">Kalender verwalten</string>
+
+    <string name="account_setup_title">CalDAV-Konto</string>
+    <string name="account_server_url_label">Server-Adresse</string>
+    <string name="account_username_label">Benutzername</string>
+    <string name="account_password_label">Passwort</string>
+    <string name="account_test_connection">Verbindung testen</string>
+    <string name="account_test_success">Verbindung erfolgreich</string>
+    <string name="account_test_failed">Verbindung fehlgeschlagen</string>
+    <string name="account_calendars_label">Kalender zum Abonnieren</string>
+    <string name="account_save">Konto speichern</string>
+    <string name="account_remove">Konto entfernen</string>
+
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_sync_interval_label">Sync-Intervall</string>
+    <string name="settings_sync_now">Jetzt synchronisieren</string>
+    <string name="settings_account_section">CalDAV-Konto</string>
+    <string name="settings_no_account">Kein Konto eingerichtet</string>
+
+    <string name="sync_in_progress">Synchronisiere…</string>
+    <string name="sync_success">Synchronisierung abgeschlossen</string>
+    <string name="sync_error">Synchronisierung fehlgeschlagen</string>
+    <string name="sync_conflict_notice">Konflikt erkannt: Server-Version übernommen, lokale Änderung verworfen</string>
+
+    <string name="cleartext_warning_title">Unverschlüsselte Verbindung</string>
+    <string name="cleartext_warning_body">Diese Server-Adresse verwendet HTTP statt HTTPS. Benutzername und Passwort würden unverschlüsselt übertragen. Nur fortsetzen, wenn der Server ausschließlich im eigenen, vertrauenswürdigen Netzwerk erreichbar ist.</string>
+    <string name="cleartext_warning_confirm">Trotzdem fortfahren</string>
+    <string name="cleartext_warning_cancel">Abbrechen</string>
+
+    <string name="info_title">Was dieser Kalender bewusst anders macht</string>
+    <string name="info_body">Kalender speichert Termine in einer eigenen verschlüsselten Datenbank statt im System-Kalenderspeicher. Dadurch können andere Apps nicht auf deine Termine zugreifen – im Gegenzug erscheinen sie auch nicht in fremden Kalender-Widgets oder beim Sprachassistenten. CalDAV-Zugangsdaten werden verschlüsselt gespeichert, die Verbindung sollte immer über HTTPS laufen.</string>
+    <string name="info_close">Verstanden</string>
+</resources>
