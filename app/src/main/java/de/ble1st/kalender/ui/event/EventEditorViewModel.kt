@@ -63,6 +63,16 @@ class EventEditorViewModel(application: Application) : AndroidViewModel(applicat
                 description = info.description.orEmpty()
                 allDay = info.allDay
                 repeat = info.repeat
+                // Gleiche Zeitzonen-Logik wie beim Speichern (toUtcMillis mit LocalTime.MAX für
+                // nicht-ganztägige Termine), sonst würde das Enddatum beim erneuten Bearbeiten um
+                // einen Tag verrutschen.
+                repeatUntil = info.repeatUntilUtcMillis?.let { millis ->
+                    if (info.allDay) {
+                        millis.toUtcLocalDate()
+                    } else {
+                        Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+                    }
+                }
                 if (info.allDay) {
                     startDate = info.startUtcMillis.toUtcLocalDate()
                     endDate = info.endUtcMillis.toUtcLocalDate()

@@ -24,10 +24,14 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 }
 
 /** Zentrale Stelle für periodischen Hintergrund-Sync (WorkManager, Standard-Auto-Init reicht,
- * kein eigener Configuration.Provider nötig) plus manuellen "Jetzt synchronisieren"-Trigger. */
+ * kein eigener Configuration.Provider nötig) plus manuellen "Jetzt synchronisieren"-Trigger.
+ * Periodischer und manueller Sync laufen bewusst unter demselben Unique-Work-Namen: WorkManager
+ * serialisiert Arbeit unter demselben Namen gegenseitig (die jeweils neue Anfrage ersetzt/wartet
+ * auf die alte), statt sie parallel auf unterschiedlichen Threads auszuführen – das verhindert,
+ * dass ein periodischer und ein manueller Sync gleichzeitig laufen und dabei doppelte
+ * calendar_objects-Zeilen erzeugen. */
 object SyncScheduler {
-    private const val PERIODIC_WORK_NAME = "caldav_sync_periodic"
-    private const val ONE_TIME_WORK_NAME = "caldav_sync_now"
+    private const val SYNC_WORK_NAME = "caldav_sync"
 
     fun schedulePeriodic(context: Context, intervalMinutes: Int) {
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -35,7 +39,7 @@ object SyncScheduler {
             .setConstraints(constraints)
             .build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            PERIODIC_WORK_NAME,
+            SYNC_WORK_NAME,
             ExistingPeriodicWorkPolicy.UPDATE,
             request,
         )
@@ -45,7 +49,7 @@ object SyncScheduler {
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val request = OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(constraints).build()
         WorkManager.getInstance(context).enqueueUniqueWork(
-            ONE_TIME_WORK_NAME,
+            SYNC_WORK_NAME,
             ExistingWorkPolicy.REPLACE,
             request,
         )

@@ -147,7 +147,11 @@ class CalendarRepository(private val database: AppDatabase) {
                 dtStartUtcMillis = index.dtStartUtcMillis,
                 dtEndUtcMillis = index.dtEndUtcMillis,
                 isRecurring = index.isRecurring,
-                dirty = existing.href != null,
+                // Jede inhaltliche Änderung muss hochgeladen werden – unabhängig davon, ob der
+                // Termin bereits eine href hat. Vorher wurde bei href==null (neuer, noch nicht
+                // hochgeladener Termin) dirty fälschlich auf false gesetzt, sodass die Bearbeitung
+                // nie synchronisiert wurde.
+                dirty = true,
                 updatedAtLocal = System.currentTimeMillis(),
             ),
         )

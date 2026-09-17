@@ -16,6 +16,12 @@ import java.util.concurrent.TimeUnit
 
 class CalDavAuthException(message: String) : IOException(message)
 
+/** Ein vom Server gelieferter href verwies auf einen anderen Host/ein anderes Schema als den
+ * konfigurierten CalDAV-Server – die Anfrage wird abgelehnt statt Basic-Auth-Zugangsdaten an einen
+ * fremden Host zu senden (z. B. falls ein manipulierter/kompromittierter Server absolute hrefs auf
+ * einen Angreifer-Host liefert). */
+class CalDavUntrustedHostException(message: String) : IOException(message)
+
 class CalDavCleartextBlockedException :
     IOException("Unverschlüsseltes HTTP ist nicht bestätigt – CalDavConfig.cleartextConfirmed ist false.")
 
@@ -71,8 +77,20 @@ class CalDavClient(private val config: CalDavConfig) {
         }
     }
 
-    private fun absolute(url: String): HttpUrl =
-        url.toHttpUrlOrNull() ?: baseUrl.resolve(url) ?: throw IOException("Konnte Pfad nicht auflösen: $url")
+    /** Löst [url] gegen [baseUrl] auf und lässt danach nur denselben Host+Schema wie den
+     * konfigurierten Server zu – jeder aufgelöste href läuft hierüber, bevor requestBuilder() den
+     * Basic-Auth-Header anhängt, damit ein Server niemals per href-Antwort die Zugangsdaten an
+     * einen fremden Host umleiten kann. */
+    private fun absolute(url: String): HttpUrl {
+        val resolved = url.toHttpUrlOrNull() ?: baseUrl.resolve(url)
+            ?: throw IOException("Konnte Pfad nicht auflösen: $url")
+        if (resolved.scheme != baseUrl.scheme || resolved.host != baseUrl.host) {
+            throw CalDavUntrustedHostException(
+                "Server verwies auf einen fremden Host (${resolved.scheme}://${resolved.host}) – Anfrage abgelehnt",
+            )
+        }
+        return resolved
+    }
 
     private fun requestBuilder(url: HttpUrl): Request.Builder =
         Request.Builder()

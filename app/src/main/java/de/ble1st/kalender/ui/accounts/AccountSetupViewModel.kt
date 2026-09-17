@@ -85,6 +85,7 @@ class AccountSetupViewModel(application: Application) : AndroidViewModel(applica
                     principalUrl = disc.principalUrl,
                     calendarHomeSetUrl = disc.calendarHomeSetUrl,
                     displayName = username,
+                    cleartextConfirmed = cleartextConfirmed,
                 ),
             )
             app.credentialStore.setAccountPassword(password)

@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.ble1st.kalender.KalenderApp
 import de.ble1st.kalender.R
+import de.ble1st.kalender.sync.CalDavSyncEngine
 import de.ble1st.kalender.sync.SyncScheduler
 import kotlinx.coroutines.launch
 
@@ -60,6 +61,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAccountSetup: () -> Unit) {
     val account by app.database.accountDao().observeAccount().collectAsState(initial = null)
     val syncInterval by app.preferences.syncIntervalMinutes.collectAsState(initial = 60)
     val calendars by app.repository.observeCalendars().collectAsState(initial = emptyList())
+    val lastSyncResult by app.syncEngine.lastSyncResult.collectAsState()
 
     var showInfoDialog by remember { mutableStateOf(false) }
     var showIntervalMenu by remember { mutableStateOf(false) }
@@ -119,6 +121,13 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAccountSetup: () -> Unit) {
 
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_sync_now)) },
+                supportingContent = {
+                    when (val result = lastSyncResult) {
+                        is CalDavSyncEngine.SyncResult.Success -> Text(stringResource(R.string.sync_success))
+                        is CalDavSyncEngine.SyncResult.Failure -> Text(result.message)
+                        else -> {}
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
                 trailingContent = {
                     Button(onClick = { SyncScheduler.triggerImmediateSync(app) }) {

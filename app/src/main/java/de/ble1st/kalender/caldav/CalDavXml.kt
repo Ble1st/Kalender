@@ -3,6 +3,7 @@ package de.ble1st.kalender.caldav
 import org.w3c.dom.Element
 import java.net.URLDecoder
 import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.parsers.ParserConfigurationException
 
 /**
  * Namespace-unabhängiges Parsen von CalDAV-Multistatus-Antworten (RFC 4791), analog zu Galeries
@@ -83,7 +84,29 @@ internal object CalDavXml {
         }
     }
 
+    /**
+     * XXE-Härtung: PROPFIND-Antworten kommen von einem fremden CalDAV-Server, deshalb wird
+     * DOCTYPE komplett verboten und externe Entities/DTDs deaktiviert (Standard-Empfehlung gegen
+     * XML External Entity-Angriffe – sonst könnte ein bösartiger Server über eine präparierte
+     * Antwort lokale Dateien auslesen oder interne Netzwerkanfragen auslösen).
+     */
     private fun parse(xml: String) = DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = true
+        isXIncludeAware = false
+        isExpandEntityReferences = false
+        trySetFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        trySetFeature("http://xml.org/sax/features/external-general-entities", false)
+        trySetFeature("http://xml.org/sax/features/external-parameter-entities", false)
+        trySetFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
     }.newDocumentBuilder().parse(xml.byteInputStream())
+
+    /** Manche Parser-Implementierungen kennen einzelne Features nicht – das darf die Härtung der
+     * übrigen Features nicht verhindern, deshalb pro Feature einzeln best-effort setzen. */
+    private fun DocumentBuilderFactory.trySetFeature(name: String, value: Boolean) {
+        try {
+            setFeature(name, value)
+        } catch (_: ParserConfigurationException) {
+            // Feature vom Parser nicht unterstützt – die übrigen Härtungen bleiben aktiv.
+        }
+    }
 }

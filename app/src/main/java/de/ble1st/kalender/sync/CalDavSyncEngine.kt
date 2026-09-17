@@ -8,6 +8,9 @@ import de.ble1st.kalender.data.db.AppDatabase
 import de.ble1st.kalender.data.db.CalendarEntity
 import de.ble1st.kalender.data.db.CalendarObjectEntity
 import de.ble1st.kalender.ical.IcsCalendar
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * ETag-Diff-Sync pro Kalender: lokale Änderungen zuerst hochladen (damit sie nicht vom
@@ -23,26 +26,43 @@ class CalDavSyncEngine(private val database: AppDatabase, private val credential
         data class Failure(val message: String) : SyncResult
     }
 
+    private val _lastSyncResult = MutableStateFlow<SyncResult?>(null)
+
+    /** Für eine einfache Sync-Statusanzeige in den Einstellungen (settings_sync_now-Zeile) –
+     * die Engine kennt selbst keine UI, meldet aber ihr letztes Ergebnis. */
+    val lastSyncResult: StateFlow<SyncResult?> = _lastSyncResult.asStateFlow()
+
     suspend fun sync(): SyncResult {
         val account = database.accountDao().getAccount() ?: return SyncResult.NoAccount
         val password = credentialStore.getAccountPassword()
             ?: return SyncResult.Failure("Kein Passwort für das CalDAV-Konto gespeichert")
 
+        // cleartextConfirmed kommt bewusst aus dem gespeicherten Konto (an die aktuelle serverUrl
+        // gekoppelt) statt pauschal true anzunehmen – sonst würde ein Hintergrund-Sync Klartext-HTTP
+        // akzeptieren, das der Nutzer nie für diesen Server bestätigt hat.
         val client = try {
-            CalDavClient(CalDavConfig(account.serverUrl, account.username, password, cleartextConfirmed = true))
+            CalDavClient(CalDavConfig(account.serverUrl, account.username, password, account.cleartextConfirmed))
         } catch (e: Exception) {
-            return SyncResult.Failure(e.message ?: "Verbindung konnte nicht aufgebaut werden")
+            val result = SyncResult.Failure(e.message ?: "Verbindung konnte nicht aufgebaut werden")
+            _lastSyncResult.value = result
+            return result
         }
 
         var hadError = false
         for (calendar in database.calendarDao().forAccount(account.id)) {
             val url = calendar.url ?: continue
-            uploadDirtyObjects(client, calendar, url)
-            uploadDeletions(client, calendar)
+            if (uploadDirtyObjects(client, calendar, url)) hadError = true
+            if (uploadDeletions(client, calendar)) hadError = true
             val result = downloadCalendar(client, calendar, url)
             if (result is SyncResult.Failure) hadError = true
         }
-        return if (hadError) SyncResult.Failure("Mindestens ein Kalender konnte nicht synchronisiert werden") else SyncResult.Success
+        val result = if (hadError) {
+            SyncResult.Failure("Mindestens ein Kalender konnte nicht vollständig synchronisiert werden – lokale Änderungen wurden ggf. nicht hochgeladen")
+        } else {
+            SyncResult.Success
+        }
+        _lastSyncResult.value = result
+        return result
     }
 
     private suspend fun downloadCalendar(client: CalDavClient, calendar: CalendarEntity, url: String): SyncResult {
@@ -96,7 +116,11 @@ class CalDavSyncEngine(private val database: AppDatabase, private val credential
         return SyncResult.Success
     }
 
-    private suspend fun uploadDirtyObjects(client: CalDavClient, calendar: CalendarEntity, url: String) {
+    /** @return true, falls mindestens ein Objekt wegen eines echten Fehlers (Netzwerk, 401, 5xx –
+     * alles außer Konflikt) nicht hochgeladen werden konnte. Ein Konflikt ist kein Fehler im Sinne
+     * des Gesamtergebnisses: Last-Write-Wins ist eine bewusste Auflösung, kein Fehlschlag. */
+    private suspend fun uploadDirtyObjects(client: CalDavClient, calendar: CalendarEntity, url: String): Boolean {
+        var hadError = false
         for (obj in database.calendarObjectDao().dirtyObjects(calendar.id)) {
             val href = obj.href ?: buildHref(url, obj.uid)
             client.putObject(href, obj.rawIcs, obj.etag)
@@ -107,22 +131,29 @@ class CalDavSyncEngine(private val database: AppDatabase, private val credential
                     if (error is CalDavConflictException) {
                         // Last-Write-Wins: der nachfolgende Download-Schritt übernimmt die Server-Version.
                         database.calendarObjectDao().update(obj.copy(dirty = false))
+                    } else {
+                        // dirty bleibt gesetzt, damit der nächste Sync es erneut versucht – aber das
+                        // Gesamtergebnis muss den Fehlschlag sichtbar machen (siehe sync()).
+                        hadError = true
                     }
                 }
         }
+        return hadError
     }
 
-    private suspend fun uploadDeletions(client: CalDavClient, calendar: CalendarEntity) {
+    private suspend fun uploadDeletions(client: CalDavClient, calendar: CalendarEntity): Boolean {
+        var hadError = false
         for (obj in database.calendarObjectDao().pendingDeletions(calendar.id)) {
             val href = obj.href
             if (href == null) {
                 database.calendarObjectDao().delete(obj)
                 continue
             }
-            client.deleteObject(href, obj.etag).onSuccess {
-                database.calendarObjectDao().delete(obj)
-            }
+            client.deleteObject(href, obj.etag)
+                .onSuccess { database.calendarObjectDao().delete(obj) }
+                .onFailure { hadError = true }
         }
+        return hadError
     }
 
     private fun buildHref(calendarUrl: String, uid: String): String {

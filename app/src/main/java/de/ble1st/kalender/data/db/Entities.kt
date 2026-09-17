@@ -13,6 +13,10 @@ data class CalDavAccountEntity(
     val principalUrl: String,
     val calendarHomeSetUrl: String,
     val displayName: String,
+    /** Nutzer hat Klartext-HTTP explizit für GENAU diese [serverUrl] bestätigt (Einrichtungsdialog).
+     * Wird beim Sync gelesen statt pauschal anzunehmen, damit ein Hintergrund-Sync niemals stärker
+     * vertraut als der Nutzer es beim Einrichten tatsächlich getan hat. */
+    val cleartextConfirmed: Boolean = false,
 )
 
 @Entity(
@@ -55,7 +59,10 @@ data class CalendarEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index("calendarId"), Index("uid")],
+    // href unique (NULL ausgenommen, SQLite erlaubt mehrere NULLs in einem UNIQUE-Index): verhindert
+    // doppelte Zeilen für dieselbe Server-Ressource, falls periodischer und manueller Sync doch
+    // einmal überlappen sollten (siehe SyncScheduler/CalDavSyncEngine).
+    indices = [Index("calendarId"), Index("uid"), Index("href", unique = true)],
 )
 data class CalendarObjectEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

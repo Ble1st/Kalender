@@ -4,8 +4,26 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.xml.sax.SAXException
 
 class CalDavXmlTest {
+
+    @Test(expected = SAXException::class)
+    fun `rejects XML with DOCTYPE declaration to prevent XXE`() {
+        // Klassischer XXE-Payload: ohne Härtung würde &xxe; den Inhalt von /etc/passwd in den
+        // geparsten href einschleusen. disallow-doctype-decl lehnt DOCTYPE komplett ab.
+        val xml = """
+            <?xml version="1.0"?>
+            <!DOCTYPE d:multistatus [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>
+            <d:multistatus xmlns:d="DAV:">
+              <d:response>
+                <d:propstat><d:prop><d:current-user-principal><d:href>&xxe;</d:href></d:current-user-principal></d:prop></d:propstat>
+              </d:response>
+            </d:multistatus>
+        """.trimIndent()
+
+        CalDavXml.parseHrefProperty(xml, "current-user-principal")
+    }
 
     @Test
     fun `parses current-user-principal href regardless of namespace prefix`() {

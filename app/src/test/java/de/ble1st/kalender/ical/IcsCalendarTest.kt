@@ -198,6 +198,54 @@ class IcsCalendarTest {
     }
 
     @Test
+    fun `masterInfo reads UNTIL from RRULE so editing a bounded recurrence keeps its end date`() {
+        val ics = icsWith(
+            vevent(
+                "DTSTART:20260601T090000Z",
+                "DTEND:20260601T100000Z",
+                "SUMMARY:Sport",
+                "RRULE:FREQ=WEEKLY;UNTIL=20260801T000000Z",
+            ),
+        )
+        val info = IcsCalendar.masterInfo(ics)
+        assertEquals(RepeatRule.WEEKLY, info?.repeat)
+        assertEquals(millisAt("2026-08-01T00:00:00Z"), info?.repeatUntilUtcMillis)
+    }
+
+    @Test
+    fun `masterInfo returns null UNTIL when the RRULE has none`() {
+        val ics = icsWith(
+            vevent(
+                "DTSTART:20260601T090000Z",
+                "DTEND:20260601T100000Z",
+                "SUMMARY:Sport",
+                "RRULE:FREQ=WEEKLY;COUNT=6",
+            ),
+        )
+        val info = IcsCalendar.masterInfo(ics)
+        assertEquals(null, info?.repeatUntilUtcMillis)
+    }
+
+    @Test
+    fun `buildNewEventIcs with until round trips through masterInfo`() {
+        val start = millisAt("2026-07-06T09:00:00Z")
+        val end = millisAt("2026-07-06T10:00:00Z")
+        val until = millisAt("2026-07-27T23:59:59Z")
+        val ics = IcsCalendar.buildNewEventIcs(
+            title = "Wöchentliches Meeting",
+            location = null,
+            description = null,
+            startUtcMillis = start,
+            endUtcMillis = end,
+            allDay = false,
+            repeat = RepeatRule.WEEKLY,
+            repeatUntilUtcMillis = until,
+        )
+        val info = IcsCalendar.masterInfo(ics)
+        assertEquals(until, info?.repeatUntilUtcMillis)
+    }
+
+    @Test
     fun `all-day event round trips as a LocalDate without time component`() {
         val start = millisAt("2026-09-01T00:00:00Z")
         val end = millisAt("2026-09-02T00:00:00Z")

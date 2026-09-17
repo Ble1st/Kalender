@@ -54,6 +54,7 @@ data class IcsMasterInfo(
     val endUtcMillis: Long,
     val allDay: Boolean,
     val repeat: RepeatRule,
+    val repeatUntilUtcMillis: Long?,
 )
 
 /**
@@ -81,6 +82,9 @@ object IcsCalendar {
             Frequency.YEARLY -> RepeatRule.YEARLY
             else -> RepeatRule.NONE
         }
+        // recur.until ist auf Temporal beschränkt (Recur<T extends Temporal>) – derselbe
+        // toEpochMillisUtc()-Konverter wie für DTSTART/DTEND funktioniert deshalb hier ebenso.
+        val repeatUntil = recur?.until?.toEpochMillisUtc()
         return IcsMasterInfo(
             title = master.summaryValue(),
             location = master.locationValue(),
@@ -89,6 +93,7 @@ object IcsCalendar {
             endUtcMillis = end.toEpochMillisUtc(),
             allDay = allDay,
             repeat = repeat,
+            repeatUntilUtcMillis = repeatUntil,
         )
     }
 
