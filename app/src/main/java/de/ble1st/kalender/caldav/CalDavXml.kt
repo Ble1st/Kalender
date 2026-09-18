@@ -94,6 +94,7 @@ internal object CalDavXml {
         isNamespaceAware = true
         isXIncludeAware = false
         isExpandEntityReferences = false
+        trySetFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true)
         trySetFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
         trySetFeature("http://xml.org/sax/features/external-general-entities", false)
         trySetFeature("http://xml.org/sax/features/external-parameter-entities", false)
@@ -105,7 +106,7 @@ internal object CalDavXml {
     private fun DocumentBuilderFactory.trySetFeature(name: String, value: Boolean) {
         try {
             setFeature(name, value)
-        } catch (_: ParserConfigurationException) {
+        } catch (_: Exception) {
             // Feature vom Parser nicht unterstützt – die übrigen Härtungen bleiben aktiv.
         }
     }

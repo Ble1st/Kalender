@@ -22,7 +22,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -66,7 +66,7 @@ fun DayAgendaScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            LargeTopAppBar(
                 title = {
                     Text("${date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.GERMAN)}, ${date.dayOfMonth}.${date.monthValue}.${date.year}")
                 },
@@ -105,7 +105,14 @@ fun DayAgendaScreen(
 private fun OccurrenceRow(occurrence: EventOccurrence, timeFormatter: DateTimeFormatter, zone: ZoneId, onClick: () -> Unit) {
     ListItem(
         leadingContent = {
-            Box(modifier = Modifier.size(12.dp).background(Color(occurrence.calendarColorArgb), CircleShape))
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(modifier = Modifier.size(12.dp).background(Color(occurrence.calendarColorArgb), CircleShape))
+            }
         },
         headlineContent = { Text(occurrence.title.ifBlank { "–" }) },
         supportingContent = {

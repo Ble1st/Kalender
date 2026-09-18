@@ -188,8 +188,15 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAccountSetup: () -> Unit) {
                 ListItem(
                     leadingContent = {
                         androidx.compose.foundation.layout.Box(
-                            modifier = Modifier.size(16.dp).background(Color(calendar.colorArgb), CircleShape),
-                        )
+                            modifier = Modifier
+                                .size(40.dp)
+                                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+                            contentAlignment = androidx.compose.ui.Alignment.Center,
+                        ) {
+                            androidx.compose.foundation.layout.Box(
+                                modifier = Modifier.size(16.dp).background(Color(calendar.colorArgb), CircleShape),
+                            )
+                        }
                     },
                     headlineContent = { Text(calendar.displayName) },
                     modifier = Modifier.fillMaxWidth(),

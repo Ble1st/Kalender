@@ -1,8 +1,13 @@
 package de.ble1st.kalender.reminder
 
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
 import de.ble1st.kalender.KalenderApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,5 +54,50 @@ private fun BroadcastReceiver.rescheduleAsync(context: Context) {
         } finally {
             pending.finish()
         }
+    }
+}
+
+class ReminderActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1)
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (notificationId != -1) {
+            manager?.cancel(notificationId)
+        }
+
+        if (intent.action == ACTION_SNOOZE) {
+            val snoozeIntent = Intent(context, ReminderSnoozeReceiver::class.java).apply {
+                putExtras(intent)
+            }
+            val pending = PendingIntent.getBroadcast(
+                context, 
+                notificationId, 
+                snoozeIntent, 
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val alarmManager = context.getSystemService(AlarmManager::class.java)
+            val snoozeTime = System.currentTimeMillis() + 10 * 60 * 1000L
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarmManager?.canScheduleExactAlarms() == true) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, snoozeTime, pending)
+            } else {
+                alarmManager?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, snoozeTime, pending)
+            }
+        }
+    }
+
+    companion object {
+        const val ACTION_DISMISS = "de.ble1st.kalender.action.DISMISS"
+        const val ACTION_SNOOZE = "de.ble1st.kalender.action.SNOOZE"
+        const val EXTRA_NOTIFICATION_ID = "notificationId"
+        const val EXTRA_TITLE = "title"
+        const val EXTRA_START_MILLIS = "startMillis"
+        const val EXTRA_END_MILLIS = "endMillis"
+        const val EXTRA_ALL_DAY = "allDay"
+    }
+}
+
+class ReminderSnoozeReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        ReminderNotifier(context).showSnoozed(intent)
     }
 }
