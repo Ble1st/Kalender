@@ -16,7 +16,10 @@ import java.util.concurrent.TimeUnit
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as KalenderApp
-        return when (app.syncEngine.sync()) {
+        val result = app.syncEngine.sync()
+        // Heruntergeladene Änderungen können Erinnerungen hinzufügen, verschieben oder entfernen.
+        runCatching { app.reminderScheduler.reschedule() }
+        return when (result) {
             is CalDavSyncEngine.SyncResult.Success, CalDavSyncEngine.SyncResult.NoAccount -> Result.success()
             is CalDavSyncEngine.SyncResult.Failure -> Result.retry()
         }

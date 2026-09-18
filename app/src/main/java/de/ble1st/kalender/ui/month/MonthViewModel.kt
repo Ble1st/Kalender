@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 import java.time.YearMonth
-import java.time.ZoneOffset
 
 class MonthViewModel(application: Application) : AndroidViewModel(application) {
     private val app get() = getApplication<KalenderApp>()
@@ -26,12 +26,16 @@ class MonthViewModel(application: Application) : AndroidViewModel(application) {
     val calendars: StateFlow<List<CalendarEntity>> = app.repository.observeCalendars()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val zone: ZoneId = ZoneId.systemDefault()
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val occurrences: StateFlow<List<EventOccurrence>> = visibleMonth
         .flatMapLatest { month ->
-            val start = month.atDay(1).minusDays(7).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-            val end = month.atEndOfMonth().plusDays(7).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-            app.repository.observeOccurrences(start, end)
+            // Gerätezeitzone statt UTC: sonst rutschen Termine nahe der Monatsgrenze in den falschen
+            // Monat, sobald der UTC-Versatz über Mitternacht hinausreicht.
+            val start = month.atDay(1).minusDays(7).atStartOfDay(zone).toInstant().toEpochMilli()
+            val end = month.atEndOfMonth().plusDays(7).atStartOfDay(zone).toInstant().toEpochMilli()
+            app.repository.observeOccurrences(start, end, zone)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

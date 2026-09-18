@@ -37,7 +37,7 @@ import de.ble1st.kalender.KalenderApp
 import de.ble1st.kalender.R
 import de.ble1st.kalender.data.EventOccurrence
 import java.time.LocalDate
-import java.time.ZoneOffset
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
@@ -48,15 +48,18 @@ import java.util.Locale
 fun DayAgendaScreen(
     date: LocalDate,
     onBack: () -> Unit,
-    onOpenEvent: (Long) -> Unit,
+    onOpenEvent: (objectId: Long, instanceMillis: Long?) -> Unit,
     onNewEvent: (calendarId: Long, date: LocalDate) -> Unit,
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as KalenderApp
+    val zone = remember { ZoneId.systemDefault() }
 
-    val dayStart = remember(date) { date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }
-    val dayEnd = remember(date) { date.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() - 1 }
-    val occurrencesFlow = remember(date) { app.repository.observeOccurrences(dayStart, dayEnd) }
+    // Tagesgrenzen in der Gerätezeitzone, nicht in UTC – sonst verschieben sich Terminliste und
+    // Sichtbarkeit um den UTC-Versatz (z.B. Termine ab 22 Uhr Sommerzeit erscheinen erst am Folgetag).
+    val dayStart = remember(date, zone) { date.atStartOfDay(zone).toInstant().toEpochMilli() }
+    val dayEnd = remember(date, zone) { date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1 }
+    val occurrencesFlow = remember(date, zone) { app.repository.observeOccurrences(dayStart, dayEnd, zone) }
     val occurrences by occurrencesFlow.collectAsState(initial = emptyList())
     val calendars by app.repository.observeCalendars().collectAsState(initial = emptyList())
     val timeFormatter = remember { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.GERMAN) }
@@ -91,7 +94,7 @@ fun DayAgendaScreen(
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
                 items(occurrences, key = { it.calendarObjectId.toString() + it.startUtcMillis }) { occurrence ->
-                    OccurrenceRow(occurrence, timeFormatter, onClick = { onOpenEvent(occurrence.calendarObjectId) })
+                    OccurrenceRow(occurrence, timeFormatter, zone, onClick = { onOpenEvent(occurrence.calendarObjectId, occurrence.instanceMillis) })
                 }
             }
         }
@@ -99,7 +102,7 @@ fun DayAgendaScreen(
 }
 
 @Composable
-private fun OccurrenceRow(occurrence: EventOccurrence, timeFormatter: DateTimeFormatter, onClick: () -> Unit) {
+private fun OccurrenceRow(occurrence: EventOccurrence, timeFormatter: DateTimeFormatter, zone: ZoneId, onClick: () -> Unit) {
     ListItem(
         leadingContent = {
             Box(modifier = Modifier.size(12.dp).background(Color(occurrence.calendarColorArgb), CircleShape))
@@ -107,12 +110,14 @@ private fun OccurrenceRow(occurrence: EventOccurrence, timeFormatter: DateTimeFo
         headlineContent = { Text(occurrence.title.ifBlank { "–" }) },
         supportingContent = {
             Row {
-                if (!occurrence.allDay) {
+                if (occurrence.allDay) {
+                    Text(stringResource(R.string.day_agenda_all_day))
+                } else {
                     val startInstant = java.time.Instant.ofEpochMilli(occurrence.startUtcMillis)
                     val endInstant = java.time.Instant.ofEpochMilli(occurrence.endUtcMillis)
                     Text(
-                        timeFormatter.withZone(ZoneOffset.UTC).format(startInstant) +
-                            " – " + timeFormatter.withZone(ZoneOffset.UTC).format(endInstant),
+                        timeFormatter.withZone(zone).format(startInstant) +
+                            " – " + timeFormatter.withZone(zone).format(endInstant),
                     )
                 }
                 if (!occurrence.location.isNullOrBlank()) {

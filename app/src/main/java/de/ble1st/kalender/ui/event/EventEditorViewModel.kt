@@ -7,7 +7,11 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.ble1st.kalender.KalenderApp
+import de.ble1st.kalender.data.EventDates
+import de.ble1st.kalender.data.EventTimes
+import de.ble1st.kalender.data.SeriesEdit
 import de.ble1st.kalender.data.db.CalendarEntity
+import de.ble1st.kalender.ical.EventDraft
 import de.ble1st.kalender.ical.IcsCalendar
 import de.ble1st.kalender.ical.RepeatRule
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,14 +22,16 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.ZonedDateTime
+
+enum class EditScope { THIS_OCCURRENCE, WHOLE_SERIES }
 
 class EventEditorViewModel(application: Application) : AndroidViewModel(application) {
     private val app get() = getApplication<KalenderApp>()
 
     var objectId: Long? = null
         private set
+    private var instanceMillis: Long? = null
     private var initialized = false
 
     var title by mutableStateOf("")
@@ -34,21 +40,40 @@ class EventEditorViewModel(application: Application) : AndroidViewModel(applicat
     var allDay by mutableStateOf(false)
     var startDate by mutableStateOf(LocalDate.now())
     var startTime by mutableStateOf(LocalTime.of(9, 0))
+
+    /** Bei ganztägigen Terminen der letzte Tag (inklusiv); gespeichert wird exklusiv (+1 Tag). */
     var endDate by mutableStateOf(LocalDate.now())
     var endTime by mutableStateOf(LocalTime.of(10, 0))
     var calendarId by mutableStateOf(0L)
     var repeat by mutableStateOf(RepeatRule.NONE)
     var repeatUntil by mutableStateOf<LocalDate?>(null)
+    var reminderMinutes by mutableStateOf<Int?>(null)
     var isSaved by mutableStateOf(false)
     var isDeleted by mutableStateOf(false)
+    var saveFailed by mutableStateOf(false)
+    private var isRecurring by mutableStateOf(false)
+
+    // Stand beim Laden – nur tatsächlich geänderte Felder werden in die ICS-Ressource geschrieben.
+    private var loadedRepeat = RepeatRule.NONE
+    private var loadedRepeatUntil: LocalDate? = null
+    private var loadedReminder: Int? = null
+    private var displayedTimes: EventTimes? = null
+    private var masterTimes: EventTimes? = null
 
     val calendars: StateFlow<List<CalendarEntity>> = app.repository.observeCalendars()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun initialize(objectId: Long?, defaultCalendarId: Long?, defaultDate: LocalDate) {
+    /** Ein Vorkommen einer Serie ist geöffnet: Speichern/Löschen fragt nach dem Umfang. */
+    val isRecurringInstance: Boolean
+        get() = objectId != null && instanceMillis != null && isRecurring
+
+    fun recurrenceChanged(): Boolean = objectId == null || repeat != loadedRepeat || repeatUntil != loadedRepeatUntil
+
+    fun initialize(objectId: Long?, instanceMillis: Long?, defaultCalendarId: Long?, defaultDate: LocalDate) {
         if (initialized) return
         initialized = true
         this.objectId = objectId
+        this.instanceMillis = instanceMillis
         startDate = defaultDate
         endDate = defaultDate
         if (defaultCalendarId != null) calendarId = defaultCalendarId
@@ -57,27 +82,25 @@ class EventEditorViewModel(application: Application) : AndroidViewModel(applicat
             viewModelScope.launch {
                 val existing = app.repository.getEvent(objectId) ?: return@launch
                 calendarId = existing.calendarId
-                val info = runCatching { IcsCalendar.masterInfo(existing.rawIcs) }.getOrNull() ?: return@launch
+                val zone = ZoneId.systemDefault()
+                val master = runCatching { IcsCalendar.masterInfo(existing.rawIcs, zone) }.getOrNull() ?: return@launch
+                val info = instanceMillis
+                    ?.let { runCatching { IcsCalendar.occurrenceInfo(existing.rawIcs, it, zone) }.getOrNull() }
+                    ?: master
+                isRecurring = master.isRecurring
                 title = info.title
                 location = info.location.orEmpty()
                 description = info.description.orEmpty()
                 allDay = info.allDay
-                repeat = info.repeat
-                // Gleiche Zeitzonen-Logik wie beim Speichern (toUtcMillis mit LocalTime.MAX für
-                // nicht-ganztägige Termine), sonst würde das Enddatum beim erneuten Bearbeiten um
-                // einen Tag verrutschen.
-                repeatUntil = info.repeatUntilUtcMillis?.let { millis ->
-                    if (info.allDay) {
-                        millis.toUtcLocalDate()
-                    } else {
-                        Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
-                    }
+                repeat = master.repeat
+                repeatUntil = master.repeatUntilUtcMillis?.let { millis ->
+                    if (master.allDay) EventDates.utcDate(millis) else Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
                 }
+                reminderMinutes = info.reminderMinutes
                 if (info.allDay) {
-                    startDate = info.startUtcMillis.toUtcLocalDate()
-                    endDate = info.endUtcMillis.toUtcLocalDate()
+                    startDate = EventDates.utcDate(info.startUtcMillis)
+                    endDate = maxOf(EventDates.utcDate(info.endUtcMillis).minusDays(1), startDate)
                 } else {
-                    val zone = ZoneId.systemDefault()
                     val startZoned = Instant.ofEpochMilli(info.startUtcMillis).atZone(zone)
                     val endZoned = Instant.ofEpochMilli(info.endUtcMillis).atZone(zone)
                     startDate = startZoned.toLocalDate()
@@ -85,59 +108,97 @@ class EventEditorViewModel(application: Application) : AndroidViewModel(applicat
                     endDate = endZoned.toLocalDate()
                     endTime = endZoned.toLocalTime()
                 }
+                loadedRepeat = repeat
+                loadedRepeatUntil = repeatUntil
+                loadedReminder = reminderMinutes
+                displayedTimes = formTimes(zone)
+                masterTimes = EventTimes(master.startUtcMillis, master.endUtcMillis, master.allDay)
             }
         }
     }
 
-    fun save() {
+    fun save(scope: EditScope = EditScope.WHOLE_SERIES) {
         viewModelScope.launch {
-            val startMillis = toUtcMillis(startDate, startTime, allDay)
-            val endMillis = toUtcMillis(endDate, endTime, allDay)
-            val untilMillis = repeatUntil?.let { toUtcMillis(it, LocalTime.MAX, allDay) }
-            val id = objectId
-            if (id == null) {
-                app.repository.createEvent(
-                    calendarId = calendarId,
-                    title = title,
-                    location = location.ifBlank { null },
-                    description = description.ifBlank { null },
-                    startUtcMillis = startMillis,
-                    endUtcMillis = endMillis,
-                    allDay = allDay,
-                    repeat = repeat,
-                    repeatUntilUtcMillis = untilMillis,
-                )
-            } else {
-                app.repository.updateEvent(
-                    objectId = id,
-                    title = title,
-                    location = location.ifBlank { null },
-                    description = description.ifBlank { null },
-                    startUtcMillis = startMillis,
-                    endUtcMillis = endMillis,
-                    allDay = allDay,
-                    repeat = repeat,
-                    repeatUntilUtcMillis = untilMillis,
-                )
+            val zone = ZoneId.systemDefault()
+            val edited = formTimes(zone)
+            val untilMillis = repeatUntil?.let { date ->
+                if (allDay) {
+                    EventDates.utcMidnightMillis(date)
+                } else {
+                    ZonedDateTime.of(date, LocalTime.of(23, 59, 59), zone).toInstant().toEpochMilli()
+                }
             }
+            val draft = EventDraft(
+                title = title,
+                location = location.ifBlank { null },
+                description = description.ifBlank { null },
+                startUtcMillis = edited.startUtcMillis,
+                endUtcMillis = edited.endUtcMillis,
+                allDay = edited.allDay,
+                repeat = repeat,
+                repeatUntilUtcMillis = untilMillis,
+                reminderMinutes = reminderMinutes,
+                recurrenceChanged = recurrenceChanged(),
+                reminderChanged = objectId == null || reminderMinutes != loadedReminder,
+            )
+            val id = objectId
+            val instance = instanceMillis
+            val result = runCatching {
+                when {
+                    id == null -> app.repository.createEvent(calendarId, draft)
+                    isRecurringInstance && instance != null && scope == EditScope.THIS_OCCURRENCE ->
+                        app.repository.updateOccurrence(id, instance, draft)
+                    else -> {
+                        val master = masterTimes
+                        val displayed = displayedTimes
+                        val times = if (isRecurringInstance && master != null && displayed != null) {
+                            SeriesEdit.seriesTimes(master, displayed, edited, zone)
+                        } else {
+                            edited
+                        }
+                        app.repository.updateEvent(
+                            id,
+                            draft.copy(startUtcMillis = times.startUtcMillis, endUtcMillis = times.endUtcMillis, allDay = times.allDay),
+                        )
+                    }
+                }
+            }
+            if (result.isFailure) {
+                saveFailed = true
+                return@launch
+            }
+            app.reminderScheduler.rescheduleAsync()
             isSaved = true
         }
     }
 
-    fun delete() {
+    fun delete(scope: EditScope = EditScope.WHOLE_SERIES) {
         val id = objectId ?: return
+        val instance = instanceMillis
         viewModelScope.launch {
-            app.repository.deleteEvent(id)
+            val result = runCatching {
+                if (isRecurringInstance && instance != null && scope == EditScope.THIS_OCCURRENCE) {
+                    app.repository.deleteOccurrence(id, instance)
+                } else {
+                    app.repository.deleteEvent(id)
+                }
+            }
+            if (result.isFailure) {
+                saveFailed = true
+                return@launch
+            }
+            app.reminderScheduler.rescheduleAsync()
             isDeleted = true
         }
     }
 
-    private fun toUtcMillis(date: LocalDate, time: LocalTime, allDay: Boolean): Long =
+    private fun formTimes(zone: ZoneId): EventTimes =
         if (allDay) {
-            date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            val lastDay = maxOf(endDate, startDate)
+            EventTimes(EventDates.utcMidnightMillis(startDate), EventDates.utcMidnightMillis(lastDay.plusDays(1)), true)
         } else {
-            ZonedDateTime.of(date, time, ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val start = ZonedDateTime.of(startDate, startTime, zone).toInstant().toEpochMilli()
+            val end = ZonedDateTime.of(endDate, endTime, zone).toInstant().toEpochMilli()
+            EventTimes(start, maxOf(end, start), false)
         }
-
-    private fun Long.toUtcLocalDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
 }

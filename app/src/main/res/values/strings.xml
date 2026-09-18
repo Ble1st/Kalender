@@ -12,6 +12,7 @@
 
     <string name="month_today">Heute</string>
     <string name="day_agenda_empty">Keine Termine an diesem Tag</string>
+    <string name="day_agenda_all_day">Ganztägig</string>
 
     <string name="event_new_title">Neuer Termin</string>
     <string name="event_edit_title">Termin bearbeiten</string>
@@ -31,6 +32,18 @@
     <string name="event_repeat_until_label">Wiederholung endet am</string>
     <string name="event_delete_confirm_title">Termin löschen?</string>
     <string name="event_delete_confirm_body">Der Termin wird auch beim nächsten Sync vom Server entfernt, falls er zu einem CalDAV-Kalender gehört.</string>
+    <string name="event_reminder_label">Erinnerung</string>
+    <string name="event_reminder_none">Keine</string>
+    <string name="event_reminder_5_min">5 Minuten vorher</string>
+    <string name="event_reminder_15_min">15 Minuten vorher</string>
+    <string name="event_reminder_60_min">1 Stunde vorher</string>
+    <string name="event_reminder_1_day">1 Tag vorher</string>
+    <string name="event_scope_dialog_title">Ganze Serie oder nur dieser Termin?</string>
+    <string name="event_scope_this_occurrence">Nur dieser Termin</string>
+    <string name="event_scope_whole_series">Ganze Serie</string>
+
+    <string name="notification_channel_reminders">Terminerinnerungen</string>
+    <string name="notification_public_title">Terminerinnerung</string>
 
     <string name="calendar_local_default_name">Lokaler Kalender</string>
     <string name="calendar_manage_title">Kalender verwalten</string>
@@ -51,6 +64,13 @@
     <string name="settings_sync_now">Jetzt synchronisieren</string>
     <string name="settings_account_section">CalDAV-Konto</string>
     <string name="settings_no_account">Kein Konto eingerichtet</string>
+    <string name="settings_import_export_section">ICS-Datei</string>
+    <string name="settings_import_ics">ICS-Datei importieren</string>
+    <string name="settings_export_ics">Alle Termine als ICS exportieren</string>
+    <string name="settings_import_success">%1$d importiert, %2$d aktualisiert, %3$d übersprungen</string>
+    <string name="settings_import_failed">Import fehlgeschlagen</string>
+    <string name="settings_export_success">%1$d Termine exportiert</string>
+    <string name="settings_export_failed">Export fehlgeschlagen</string>
 
     <string name="sync_in_progress">Synchronisiere…</string>
     <string name="sync_success">Synchronisierung abgeschlossen</string>

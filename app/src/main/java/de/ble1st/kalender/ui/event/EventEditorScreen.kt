@@ -58,6 +58,7 @@ import java.util.Locale
 @Composable
 fun EventEditorScreen(
     objectId: Long?,
+    instanceMillis: Long?,
     defaultCalendarId: Long?,
     defaultDate: LocalDate,
     onBack: () -> Unit,
@@ -65,14 +66,24 @@ fun EventEditorScreen(
     onDeleted: () -> Unit,
     viewModel: EventEditorViewModel = viewModel(),
 ) {
-    viewModel.initialize(objectId, defaultCalendarId, defaultDate)
+    viewModel.initialize(objectId, instanceMillis, defaultCalendarId, defaultDate)
     val calendars by viewModel.calendars.collectAsState()
     val isSaved = viewModel.isSaved
     val isDeleted = viewModel.isDeleted
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    // null = keine Rückfrage nötig; sonst wird zuerst der Umfang erfragt, bevor gespeichert/gelöscht wird.
+    var pendingScopeAction by remember { mutableStateOf<((EditScope) -> Unit)?>(null) }
 
     if (isSaved) onSaved()
     if (isDeleted) onDeleted()
+
+    fun saveClicked() {
+        if (viewModel.isRecurringInstance) pendingScopeAction = { scope -> viewModel.save(scope) } else viewModel.save()
+    }
+
+    fun deleteClicked() {
+        if (viewModel.isRecurringInstance) pendingScopeAction = { scope -> viewModel.delete(scope) } else viewModel.delete()
+    }
 
     Scaffold(
         topBar = {
@@ -89,7 +100,7 @@ fun EventEditorScreen(
                             Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete))
                         }
                     }
-                    IconButton(onClick = viewModel::save, enabled = viewModel.title.isNotBlank() && viewModel.calendarId != 0L) {
+                    IconButton(onClick = ::saveClicked, enabled = viewModel.title.isNotBlank() && viewModel.calendarId != 0L) {
                         Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.action_save))
                     }
                 },
@@ -153,6 +164,11 @@ fun EventEditorScreen(
                 repeatUntil = viewModel.repeatUntil,
                 onRepeatUntilChange = { viewModel.repeatUntil = it },
             )
+
+            ReminderSection(
+                reminderMinutes = viewModel.reminderMinutes,
+                onReminderChange = { viewModel.reminderMinutes = it },
+            )
         }
     }
 
@@ -162,13 +178,20 @@ fun EventEditorScreen(
             title = { Text(stringResource(R.string.event_delete_confirm_title)) },
             text = { Text(stringResource(R.string.event_delete_confirm_body)) },
             confirmButton = {
-                TextButton(onClick = { showDeleteConfirm = false; viewModel.delete() }) {
+                TextButton(onClick = { showDeleteConfirm = false; deleteClicked() }) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) { Text(stringResource(R.string.action_cancel)) }
             },
+        )
+    }
+
+    pendingScopeAction?.let { action ->
+        EditScopeDialog(
+            onDismiss = { pendingScopeAction = null },
+            onScopeChosen = { scope -> pendingScopeAction = null; action(scope) },
         )
     }
 }
@@ -320,4 +343,52 @@ private fun RepeatSection(
             }
         }
     }
+}
+
+private val REMINDER_OPTIONS = listOf(null, 5, 15, 60, 24 * 60)
+
+@Composable
+private fun reminderLabel(minutes: Int?): String = when (minutes) {
+    null -> stringResource(R.string.event_reminder_none)
+    5 -> stringResource(R.string.event_reminder_5_min)
+    15 -> stringResource(R.string.event_reminder_15_min)
+    60 -> stringResource(R.string.event_reminder_60_min)
+    24 * 60 -> stringResource(R.string.event_reminder_1_day)
+    else -> minutes.toString()
+}
+
+@Composable
+private fun ReminderSection(reminderMinutes: Int?, onReminderChange: (Int?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.event_reminder_label), modifier = Modifier.weight(1f))
+        Button(onClick = { expanded = true }) { Text(reminderLabel(reminderMinutes)) }
+    }
+    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        REMINDER_OPTIONS.forEach { minutes ->
+            DropdownMenuItem(text = { Text(reminderLabel(minutes)) }, onClick = { onReminderChange(minutes); expanded = false })
+        }
+    }
+}
+
+/** Fragt bei einem geöffneten Serienvorkommen, ob Speichern/Löschen nur dieses Vorkommen oder die
+ * ganze Serie betrifft – ohne diese Rückfrage würde eine Änderung sonst unbemerkt entweder nur lokal
+ * an einem Vorkommen oder ungewollt an der gesamten Serie landen. */
+@Composable
+private fun EditScopeDialog(onDismiss: () -> Unit, onScopeChosen: (EditScope) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.event_scope_dialog_title)) },
+        text = {},
+        confirmButton = {
+            TextButton(onClick = { onScopeChosen(EditScope.WHOLE_SERIES) }) {
+                Text(stringResource(R.string.event_scope_whole_series))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onScopeChosen(EditScope.THIS_OCCURRENCE) }) {
+                Text(stringResource(R.string.event_scope_this_occurrence))
+            }
+        },
+    )
 }

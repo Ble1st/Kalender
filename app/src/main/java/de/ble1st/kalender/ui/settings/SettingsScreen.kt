@@ -1,5 +1,9 @@
 package de.ble1st.kalender.ui.settings
 
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,7 +50,9 @@ import de.ble1st.kalender.KalenderApp
 import de.ble1st.kalender.R
 import de.ble1st.kalender.sync.CalDavSyncEngine
 import de.ble1st.kalender.sync.SyncScheduler
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val SYNC_INTERVAL_OPTIONS_MINUTES = listOf(15, 30, 60, 120, 360, 1440)
 private val CALENDAR_COLOR_OPTIONS = listOf(0xFF3B4291, 0xFFB23A54, 0xFF2E7D5B, 0xFFB2842E, 0xFF6A4C93).map { it.toInt() }
@@ -66,6 +72,23 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAccountSetup: () -> Unit) {
     var showInfoDialog by remember { mutableStateOf(false) }
     var showIntervalMenu by remember { mutableStateOf(false) }
     var showAddCalendarDialog by remember { mutableStateOf(false) }
+    var importExportStatus by remember { mutableStateOf<String?>(null) }
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val targetCalendarId = calendars.firstOrNull { it.accountId == null }?.id ?: calendars.firstOrNull()?.id
+        scope.launch {
+            importExportStatus = if (targetCalendarId == null) {
+                context.getString(R.string.settings_import_failed)
+            } else {
+                runImport(context, app, targetCalendarId, uri)
+            }
+        }
+    }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/calendar")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch { importExportStatus = runExport(context, app, uri) }
+    }
 
     Scaffold(
         topBar = {
@@ -137,6 +160,22 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAccountSetup: () -> Unit) {
             )
 
             ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_import_export_section)) },
+                supportingContent = importExportStatus?.let { status -> ({ Text(status) }) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_import_ics)) },
+                modifier = Modifier.fillMaxWidth().clickable {
+                    importLauncher.launch(arrayOf("text/calendar", "application/octet-stream", "*/*"))
+                },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_export_ics)) },
+                modifier = Modifier.fillMaxWidth().clickable { exportLauncher.launch("kalender-export.ics") },
+            )
+
+            ListItem(
                 headlineContent = { Text(stringResource(R.string.calendar_manage_title)) },
                 modifier = Modifier.fillMaxWidth(),
                 trailingContent = {
@@ -177,6 +216,23 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAccountSetup: () -> Unit) {
             },
         )
     }
+}
+
+private suspend fun runImport(context: Context, app: KalenderApp, calendarId: Long, uri: Uri): String {
+    val text = withContext(Dispatchers.IO) {
+        runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }.getOrNull()
+    } ?: return context.getString(R.string.settings_import_failed)
+    val result = runCatching { app.repository.importIcs(calendarId, text) }.getOrNull()
+        ?: return context.getString(R.string.settings_import_failed)
+    return context.getString(R.string.settings_import_success, result.imported, result.updated, result.skipped)
+}
+
+private suspend fun runExport(context: Context, app: KalenderApp, uri: Uri): String {
+    val (text, count) = app.repository.exportIcs()
+    val written = withContext(Dispatchers.IO) {
+        runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } }.isSuccess
+    }
+    return if (written) context.getString(R.string.settings_export_success, count) else context.getString(R.string.settings_export_failed)
 }
 
 private fun formatInterval(minutes: Int): String = when {

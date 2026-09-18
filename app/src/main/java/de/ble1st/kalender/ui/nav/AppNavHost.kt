@@ -24,13 +24,17 @@ private object Routes {
     const val MONTH = "month"
     const val DAY = "day/{dateIso}"
     const val EVENT_NEW = "event_new/{calendarId}/{dateIso}"
-    const val EVENT_EDIT = "event_edit/{objectId}"
+    const val EVENT_EDIT = "event_edit/{objectId}?instanceMillis={instanceMillis}"
     const val ACCOUNT_SETUP = "account_setup"
     const val SETTINGS = "settings"
 
+    /** -1 steht für „kein Vorkommen einer Serie geöffnet“ – Navigation-Compose kennt kein
+     * nullable Long als Pfadargument. */
+    const val NO_INSTANCE = -1L
+
     fun day(dateIso: String) = "day/$dateIso"
     fun eventNew(calendarId: Long, dateIso: String) = "event_new/$calendarId/$dateIso"
-    fun eventEdit(objectId: Long) = "event_edit/$objectId"
+    fun eventEdit(objectId: Long, instanceMillis: Long? = null) = "event_edit/$objectId?instanceMillis=${instanceMillis ?: NO_INSTANCE}"
 }
 
 @Composable
@@ -54,7 +58,7 @@ fun AppNavHost() {
             DayAgendaScreen(
                 date = LocalDate.parse(dateIso),
                 onBack = { navController.popBackStack() },
-                onOpenEvent = { objectId -> navController.navigate(Routes.eventEdit(objectId)) },
+                onOpenEvent = { objectId, instanceMillis -> navController.navigate(Routes.eventEdit(objectId, instanceMillis)) },
                 onNewEvent = { calendarId, date -> navController.navigate(Routes.eventNew(calendarId, date.toString())) },
             )
         }
@@ -69,6 +73,7 @@ fun AppNavHost() {
             val dateIso = entry.arguments?.getString("dateIso") ?: return@composable
             EventEditorScreen(
                 objectId = null,
+                instanceMillis = null,
                 defaultCalendarId = calendarId,
                 defaultDate = LocalDate.parse(dateIso),
                 onBack = { navController.popBackStack() },
@@ -78,11 +83,16 @@ fun AppNavHost() {
         }
         composable(
             route = Routes.EVENT_EDIT,
-            arguments = listOf(navArgument("objectId") { type = NavType.LongType }),
+            arguments = listOf(
+                navArgument("objectId") { type = NavType.LongType },
+                navArgument("instanceMillis") { type = NavType.LongType; defaultValue = Routes.NO_INSTANCE },
+            ),
         ) { entry ->
             val objectId = entry.arguments?.getLong("objectId") ?: return@composable
+            val instanceMillis = entry.arguments?.getLong("instanceMillis")?.takeIf { it != Routes.NO_INSTANCE }
             EventEditorScreen(
                 objectId = objectId,
+                instanceMillis = instanceMillis,
                 defaultCalendarId = null,
                 defaultDate = LocalDate.now(),
                 onBack = { navController.popBackStack() },

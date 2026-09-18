@@ -26,6 +26,32 @@ class IcsCalendarTest {
 
     private fun millisAt(iso: String): Long = ZonedDateTime.parse(iso).withZoneSameInstant(ZoneOffset.UTC).toInstant().toEpochMilli()
 
+    private fun draft(
+        title: String = "Termin",
+        location: String? = null,
+        description: String? = null,
+        startUtcMillis: Long,
+        endUtcMillis: Long,
+        allDay: Boolean = false,
+        repeat: RepeatRule = RepeatRule.NONE,
+        repeatUntilUtcMillis: Long? = null,
+        reminderMinutes: Int? = null,
+        recurrenceChanged: Boolean = true,
+        reminderChanged: Boolean = true,
+    ) = EventDraft(
+        title = title,
+        location = location,
+        description = description,
+        startUtcMillis = startUtcMillis,
+        endUtcMillis = endUtcMillis,
+        allDay = allDay,
+        repeat = repeat,
+        repeatUntilUtcMillis = repeatUntilUtcMillis,
+        reminderMinutes = reminderMinutes,
+        recurrenceChanged = recurrenceChanged,
+        reminderChanged = reminderChanged,
+    )
+
     @Test
     fun `daily recurrence produces one occurrence per day in range`() {
         val ics = icsWith(
@@ -137,16 +163,16 @@ class IcsCalendarTest {
         val start = millisAt("2026-07-01T14:00:00Z")
         val end = millisAt("2026-07-01T15:00:00Z")
         val ics = IcsCalendar.buildNewEventIcs(
-            title = "Zahnarzt",
-            location = "Praxis Mustermann",
-            description = "Kontrolle",
-            startUtcMillis = start,
-            endUtcMillis = end,
-            allDay = false,
-            repeat = RepeatRule.NONE,
-            repeatUntilUtcMillis = null,
+            draft(
+                title = "Zahnarzt",
+                location = "Praxis Mustermann",
+                description = "Kontrolle",
+                startUtcMillis = start,
+                endUtcMillis = end,
+            ),
+            zone = ZoneOffset.UTC,
         )
-        val occurrences = IcsCalendar.expandOccurrences(ics, millisAt("2026-06-30T00:00:00Z"), millisAt("2026-07-02T00:00:00Z"))
+        val occurrences = IcsCalendar.expandOccurrences(ics, millisAt("2026-06-30T00:00:00Z"), millisAt("2026-07-02T00:00:00Z"), ZoneOffset.UTC)
         assertEquals(1, occurrences.size)
         assertEquals("Zahnarzt", occurrences.first().title)
         assertEquals("Praxis Mustermann", occurrences.first().location)
@@ -164,17 +190,17 @@ class IcsCalendarTest {
         val end = millisAt("2026-07-06T10:00:00Z")
         val until = millisAt("2026-07-27T23:59:59Z")
         val ics = IcsCalendar.buildNewEventIcs(
-            title = "Wöchentliches Meeting",
-            location = null,
-            description = null,
-            startUtcMillis = start,
-            endUtcMillis = end,
-            allDay = false,
-            repeat = RepeatRule.WEEKLY,
-            repeatUntilUtcMillis = until,
+            draft(
+                title = "Wöchentliches Meeting",
+                startUtcMillis = start,
+                endUtcMillis = end,
+                repeat = RepeatRule.WEEKLY,
+                repeatUntilUtcMillis = until,
+            ),
+            zone = ZoneOffset.UTC,
         )
-        assertTrue(IcsCalendar.indexFields(ics).isRecurring)
-        val occurrences = IcsCalendar.expandOccurrences(ics, start, millisAt("2026-08-15T00:00:00Z"))
+        assertTrue(IcsCalendar.indexFields(ics, ZoneOffset.UTC).isRecurring)
+        val occurrences = IcsCalendar.expandOccurrences(ics, start, millisAt("2026-08-15T00:00:00Z"), ZoneOffset.UTC)
         assertTrue(occurrences.size in 3..4)
     }
 
@@ -232,16 +258,16 @@ class IcsCalendarTest {
         val end = millisAt("2026-07-06T10:00:00Z")
         val until = millisAt("2026-07-27T23:59:59Z")
         val ics = IcsCalendar.buildNewEventIcs(
-            title = "Wöchentliches Meeting",
-            location = null,
-            description = null,
-            startUtcMillis = start,
-            endUtcMillis = end,
-            allDay = false,
-            repeat = RepeatRule.WEEKLY,
-            repeatUntilUtcMillis = until,
+            draft(
+                title = "Wöchentliches Meeting",
+                startUtcMillis = start,
+                endUtcMillis = end,
+                repeat = RepeatRule.WEEKLY,
+                repeatUntilUtcMillis = until,
+            ),
+            zone = ZoneOffset.UTC,
         )
-        val info = IcsCalendar.masterInfo(ics)
+        val info = IcsCalendar.masterInfo(ics, ZoneOffset.UTC)
         assertEquals(until, info?.repeatUntilUtcMillis)
     }
 
@@ -250,18 +276,108 @@ class IcsCalendarTest {
         val start = millisAt("2026-09-01T00:00:00Z")
         val end = millisAt("2026-09-02T00:00:00Z")
         val ics = IcsCalendar.buildNewEventIcs(
-            title = "Feiertag",
-            location = null,
-            description = null,
-            startUtcMillis = start,
-            endUtcMillis = end,
-            allDay = true,
-            repeat = RepeatRule.NONE,
-            repeatUntilUtcMillis = null,
+            draft(title = "Feiertag", startUtcMillis = start, endUtcMillis = end, allDay = true),
+            zone = ZoneOffset.UTC,
         )
-        val occurrences = IcsCalendar.expandOccurrences(ics, start, end)
+        val occurrences = IcsCalendar.expandOccurrences(ics, start, end, ZoneOffset.UTC)
         assertEquals(1, occurrences.size)
         assertTrue(occurrences.first().allDay)
         assertEquals(start, occurrences.first().startUtcMillis)
+    }
+
+    @Test
+    fun `weekly series across a DST transition keeps 9am wall time in Europe Berlin`() {
+        val zone = java.time.ZoneId.of("Europe/Berlin")
+        val start = ZonedDateTime.of(2026, 3, 16, 9, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val end = ZonedDateTime.of(2026, 3, 16, 10, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val ics = IcsCalendar.buildNewEventIcs(draft(title = "Sport", startUtcMillis = start, endUtcMillis = end, repeat = RepeatRule.WEEKLY), zone = zone)
+
+        val rangeStart = ZonedDateTime.of(2026, 3, 1, 0, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val rangeEnd = ZonedDateTime.of(2026, 4, 15, 0, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val occurrences = IcsCalendar.expandOccurrences(ics, rangeStart, rangeEnd, zone)
+        assertTrue(occurrences.size >= 4)
+        occurrences.forEach { occ ->
+            val wall = java.time.Instant.ofEpochMilli(occ.startUtcMillis).atZone(zone)
+            assertEquals(9, wall.hour)
+            assertEquals(0, wall.minute)
+        }
+
+        // Europe/Berlin wechselt 2026 am letzten Sonntag im März (29.) von UTC+1 auf UTC+2 – die
+        // UTC-Millis der Vorkommen davor/danach müssen sich deshalb um eine Stunde unterscheiden.
+        val dstBoundary = ZonedDateTime.of(2026, 3, 29, 3, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val beforeDst = occurrences.first { it.startUtcMillis < dstBoundary }
+        val afterDst = occurrences.first { it.startUtcMillis >= dstBoundary }
+        val beforeOffset = java.time.Instant.ofEpochMilli(beforeDst.startUtcMillis).atZone(zone).offset
+        val afterOffset = java.time.Instant.ofEpochMilli(afterDst.startUtcMillis).atZone(zone).offset
+        assertTrue(beforeOffset != afterOffset)
+    }
+
+    @Test
+    fun `withUpdatedMaster keeps BYDAY and EXDATE when the recurrence itself is unchanged`() {
+        val ics = icsWith(
+            vevent(
+                "DTSTART:20260601T080000Z",
+                "DTEND:20260601T083000Z",
+                "SUMMARY:Sport",
+                "RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=10",
+                "EXDATE:20260603T080000Z",
+            ),
+        )
+        val existing = IcsCalendar.masterInfo(ics, ZoneOffset.UTC)!!
+        val updated = IcsCalendar.withUpdatedMaster(
+            ics,
+            draft(
+                title = "Sport (neu)",
+                startUtcMillis = existing.startUtcMillis,
+                endUtcMillis = existing.endUtcMillis,
+                repeat = existing.repeat,
+                recurrenceChanged = false,
+            ),
+            ZoneOffset.UTC,
+        )
+        assertTrue(updated.contains("BYDAY=MO,WE,FR"))
+        assertTrue(updated.contains("EXDATE"))
+        assertEquals("Sport (neu)", IcsCalendar.masterInfo(updated, ZoneOffset.UTC)?.title)
+    }
+
+    @Test
+    fun `withOccurrenceRemoved excludes exactly one instance via EXDATE`() {
+        val ics = icsWith(vevent("DTSTART:20260601T090000Z", "DTEND:20260601T100000Z", "SUMMARY:Daily", "RRULE:FREQ=DAILY;COUNT=5"))
+        val instance = millisAt("2026-06-03T09:00:00Z")
+        val updated = IcsCalendar.withOccurrenceRemoved(ics, instance, ZoneOffset.UTC)
+        val occurrences = IcsCalendar.expandOccurrences(updated, millisAt("2026-06-01T00:00:00Z"), millisAt("2026-06-10T00:00:00Z"), ZoneOffset.UTC)
+        assertEquals(4, occurrences.size)
+        assertTrue(occurrences.none { it.startUtcMillis == instance })
+    }
+
+    @Test
+    fun `withOccurrenceOverride changes only the targeted instance`() {
+        val ics = icsWith(vevent("DTSTART:20260601T090000Z", "DTEND:20260601T100000Z", "SUMMARY:Daily", "RRULE:FREQ=DAILY;COUNT=5"))
+        val instance = millisAt("2026-06-03T09:00:00Z")
+        val newStart = millisAt("2026-06-03T14:00:00Z")
+        val newEnd = millisAt("2026-06-03T15:00:00Z")
+        val updated = IcsCalendar.withOccurrenceOverride(
+            ics,
+            instance,
+            draft(title = "Daily (verschoben)", startUtcMillis = newStart, endUtcMillis = newEnd),
+            ZoneOffset.UTC,
+        )
+        val occurrences = IcsCalendar.expandOccurrences(updated, millisAt("2026-06-01T00:00:00Z"), millisAt("2026-06-10T00:00:00Z"), ZoneOffset.UTC)
+        assertEquals(5, occurrences.size)
+        val moved = occurrences.first { it.title == "Daily (verschoben)" }
+        assertEquals(newStart, moved.startUtcMillis)
+        assertEquals(4, occurrences.count { it.title != "Daily (verschoben)" })
+    }
+
+    @Test
+    fun `a cancelled override hides just that one occurrence`() {
+        val ics = icsWith(
+            vevent("DTSTART:20260601T090000Z", "DTEND:20260601T100000Z", "SUMMARY:Daily", "RRULE:FREQ=DAILY;COUNT=3"),
+            "BEGIN:VEVENT\r\nUID:test-uid-1\r\nDTSTAMP:20260101T000000Z\r\n" +
+                "RECURRENCE-ID:20260602T090000Z\r\nDTSTART:20260602T090000Z\r\nDTEND:20260602T100000Z\r\n" +
+                "SUMMARY:Daily\r\nSTATUS:CANCELLED\r\nEND:VEVENT",
+        )
+        val occurrences = IcsCalendar.expandOccurrences(ics, millisAt("2026-06-01T00:00:00Z"), millisAt("2026-06-10T00:00:00Z"), ZoneOffset.UTC)
+        assertEquals(2, occurrences.size)
     }
 }

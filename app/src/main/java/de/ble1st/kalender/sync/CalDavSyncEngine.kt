@@ -158,6 +158,9 @@ class CalDavSyncEngine(private val database: AppDatabase, private val credential
 
     private fun buildHref(calendarUrl: String, uid: String): String {
         val base = if (calendarUrl.endsWith("/")) calendarUrl else "$calendarUrl/"
-        return "$base$uid.ics"
+        // UIDs aus Importen können "/", "?" oder "#" enthalten und würden sonst eine fremde URL bilden.
+        val safe = uid.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)
+        val name = if (safe == uid) safe else "$safe-${Integer.toHexString(uid.hashCode())}"
+        return "$base$name.ics"
     }
 }

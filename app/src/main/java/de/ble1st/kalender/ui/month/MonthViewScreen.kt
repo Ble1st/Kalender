@@ -39,11 +39,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.ble1st.kalender.R
+import de.ble1st.kalender.data.EventDates
 import java.time.DayOfWeek
-import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneOffset
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -62,7 +61,19 @@ fun MonthViewScreen(
     val today = LocalDate.now()
 
     val occurrencesByDate = remember(occurrences) {
-        occurrences.groupBy { it.startUtcMillis.toUtcLocalDate() }
+        // In der Gerätezeitzone gruppieren, damit ein Termin auf demselben Tag steht wie in Tages-
+        // und Editor-Ansicht; mehrtägige Termine bekommen ihren Punkt an jedem berührten Tag.
+        val byDate = HashMap<LocalDate, MutableList<Color>>()
+        occurrences.forEach { occurrence ->
+            val first = EventDates.firstDate(occurrence.startUtcMillis, occurrence.allDay, viewModel.zone)
+            val last = EventDates.lastDate(occurrence.startUtcMillis, occurrence.endUtcMillis, occurrence.allDay, viewModel.zone)
+            var day = first
+            while (!day.isAfter(last)) {
+                byDate.getOrPut(day) { mutableListOf() }.add(Color(occurrence.calendarColorArgb))
+                day = day.plusDays(1)
+            }
+        }
+        byDate
     }
 
     Scaffold(
@@ -106,7 +117,7 @@ fun MonthViewScreen(
                             date = date,
                             inCurrentMonth = date.month == month.month,
                             isToday = date == today,
-                            colorDots = occurrencesByDate[date].orEmpty().map { Color(it.calendarColorArgb) }.distinct().take(4),
+                            colorDots = occurrencesByDate[date].orEmpty().distinct().take(4),
                             onClick = { onOpenDay(date) },
                             modifier = Modifier.weight(1f),
                         )
@@ -181,5 +192,3 @@ private fun monthGridDates(month: YearMonth): List<LocalDate> {
     val gridStart = firstOfMonth.minusDays(leadingDays.toLong())
     return (0 until 42).map { gridStart.plusDays(it.toLong()) }
 }
-
-private fun Long.toUtcLocalDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()

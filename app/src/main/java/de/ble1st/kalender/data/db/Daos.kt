@@ -28,6 +28,9 @@ interface CalendarDao {
     @Query("SELECT * FROM calendars ORDER BY displayName")
     fun observeCalendars(): Flow<List<CalendarEntity>>
 
+    @Query("SELECT * FROM calendars ORDER BY displayName")
+    suspend fun all(): List<CalendarEntity>
+
     @Query("SELECT * FROM calendars WHERE accountId = :accountId")
     suspend fun forAccount(accountId: Long): List<CalendarEntity>
 
@@ -57,6 +60,18 @@ interface CalendarObjectDao {
             "AND (isRecurring = 1 OR (dtStartUtcMillis <= :rangeEndMillis AND (dtEndUtcMillis IS NULL OR dtEndUtcMillis >= :rangeStartMillis)))",
     )
     fun observeInRange(calendarIds: List<Long>, rangeStartMillis: Long, rangeEndMillis: Long): Flow<List<CalendarObjectEntity>>
+
+    @Query(
+        "SELECT * FROM calendar_objects WHERE calendarId IN (:calendarIds) AND deletedPendingSync = 0 " +
+            "AND (isRecurring = 1 OR (dtStartUtcMillis <= :rangeEndMillis AND (dtEndUtcMillis IS NULL OR dtEndUtcMillis >= :rangeStartMillis)))",
+    )
+    suspend fun inRange(calendarIds: List<Long>, rangeStartMillis: Long, rangeEndMillis: Long): List<CalendarObjectEntity>
+
+    @Query("SELECT * FROM calendar_objects WHERE deletedPendingSync = 0")
+    suspend fun allActive(): List<CalendarObjectEntity>
+
+    @Query("SELECT * FROM calendar_objects WHERE calendarId = :calendarId AND uid = :uid AND deletedPendingSync = 0 LIMIT 1")
+    suspend fun findByUid(calendarId: Long, uid: String): CalendarObjectEntity?
 
     @Query("SELECT * FROM calendar_objects WHERE id = :id")
     suspend fun getById(id: Long): CalendarObjectEntity?
