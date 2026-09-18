@@ -34,6 +34,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,8 +75,11 @@ fun EventEditorScreen(
     // null = keine Rückfrage nötig; sonst wird zuerst der Umfang erfragt, bevor gespeichert/gelöscht wird.
     var pendingScopeAction by remember { mutableStateOf<((EditScope) -> Unit)?>(null) }
 
-    if (isSaved) onSaved()
-    if (isDeleted) onDeleted()
+    // Navigation ist ein Seiteneffekt und darf nicht direkt im Composable-Body laufen: sonst
+    // verlässt onSaved()/onDeleted() den Bildschirm mitten in der Komposition und die ComposeView
+    // bleibt mit sichtbarkeitslosem, nullgroßem Root hängen (nur per App-Neustart behebbar).
+    LaunchedEffect(isSaved) { if (isSaved) onSaved() }
+    LaunchedEffect(isDeleted) { if (isDeleted) onDeleted() }
 
     fun saveClicked() {
         if (viewModel.isRecurringInstance) pendingScopeAction = { scope -> viewModel.save(scope) } else viewModel.save()
