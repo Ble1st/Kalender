@@ -22,8 +22,12 @@ class CalDavAuthException(message: String) : IOException(message)
  * einen Angreifer-Host liefert). */
 class CalDavUntrustedHostException(message: String) : IOException(message)
 
+/** Server-Adresse nutzt http:// statt https://. Kalender spricht ausschließlich TLS: die
+ * Network-Security-Config (res/xml/network_security_config.xml) verbietet Klartext ohnehin
+ * plattformweit, ein früherer "Trotzdem fortfahren"-Dialog lief deshalb nur ins Leere (Audit
+ * 2026-09-23, M6). Diese Ausnahme macht den Grund vor dem ersten Netzwerkversuch klar sichtbar. */
 class CalDavCleartextBlockedException :
-    IOException("Unverschlüsseltes HTTP ist nicht bestätigt – CalDavConfig.cleartextConfirmed ist false.")
+    IOException("Unverschlüsseltes HTTP wird nicht unterstützt – bitte eine https://-Adresse verwenden.")
 
 class CalDavConflictException(message: String) : IOException(message)
 
@@ -31,7 +35,6 @@ data class CalDavConfig(
     val serverUrl: String,
     val username: String,
     val password: String,
-    val cleartextConfirmed: Boolean = false,
 )
 
 data class CalDavDiscovery(
@@ -56,7 +59,7 @@ data class CalDavPutResult(val etag: String?)
 /**
  * CalDAV-Client (RFC 4791) auf Basis von OkHttp – gleiches Grundmuster wie Galeries
  * `WebDavClient`/`WebDavXml`: Basic Auth über [Credentials.basic], kein eigener TrustManager (TLS
- * kommt von der Plattform), Cleartext-HTTP nur nach expliziter Bestätigung durch die UI.
+ * kommt von der Plattform), ausschließlich HTTPS (siehe [CalDavCleartextBlockedException]).
  */
 class CalDavClient(private val config: CalDavConfig) {
     private val client: OkHttpClient = OkHttpClient.Builder()
@@ -72,7 +75,7 @@ class CalDavClient(private val config: CalDavConfig) {
     }
 
     init {
-        if (baseUrl.scheme == "http" && !config.cleartextConfirmed) {
+        if (baseUrl.scheme != "https") {
             throw CalDavCleartextBlockedException()
         }
     }

@@ -44,10 +44,9 @@ fun AppNavHost() {
     NavHost(navController = navController, startDestination = Routes.MONTH) {
         composable(Routes.MONTH) {
             MonthViewScreen(
-                onOpenDay = { date -> navController.navigate(Routes.day(date.toString())) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onNewEvent = { calendarId, date -> navController.navigate(Routes.eventNew(calendarId, date.toString())) },
-                onOpenEvent = { objectId -> navController.navigate(Routes.eventEdit(objectId)) },
+                onOpenEvent = { objectId, instanceMillis -> navController.navigate(Routes.eventEdit(objectId, instanceMillis)) },
             )
         }
         composable(

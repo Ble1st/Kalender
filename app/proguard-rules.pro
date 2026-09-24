@@ -28,3 +28,9 @@
 # java.beans.Transient existiert auf Android nicht (java.beans-Paket fehlt); wird nur von der
 # optionalen Groovy-MetaClass-Anbindung referenziert, die wir nicht nutzen.
 -dontwarn java.beans.Transient
+
+# SQLCipher (net.zetetic:sqlcipher-android) ruft Java-Klassen per JNI auf; die Bibliothek bringt
+# eigene Consumer-Regeln mit – hier zusätzlich explizit, damit ein Wegfall dort nicht still zu
+# "NoSuchMethodError" beim ersten Datenbankzugriff im Release-Build führt.
+-keep,includedescriptorclasses class net.zetetic.database.** { *; }
+-keep,includedescriptorclasses interface net.zetetic.database.** { *; }

@@ -106,7 +106,7 @@ class CalendarRepository(private val database: AppDatabase) {
         val id = database.calendarDao().upsert(
             CalendarEntity(accountId = null, displayName = defaultName, colorArgb = defaultColorArgb),
         )
-        return database.calendarDao().getById(id)!!
+        return checkNotNull(database.calendarDao().getById(id)) { "Soeben angelegter lokaler Kalender $id nicht lesbar" }
     }
 
     suspend fun createLocalCalendar(displayName: String, colorArgb: Int): Long =

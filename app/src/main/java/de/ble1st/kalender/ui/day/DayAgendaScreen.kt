@@ -24,7 +24,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -33,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.ble1st.kalender.KalenderApp
 import de.ble1st.kalender.R
 import de.ble1st.kalender.data.EventOccurrence
@@ -60,15 +60,17 @@ fun DayAgendaScreen(
     val dayStart = remember(date, zone) { date.atStartOfDay(zone).toInstant().toEpochMilli() }
     val dayEnd = remember(date, zone) { date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1 }
     val occurrencesFlow = remember(date, zone) { app.repository.observeOccurrences(dayStart, dayEnd, zone) }
-    val occurrences by occurrencesFlow.collectAsState(initial = emptyList())
-    val calendars by app.repository.observeCalendars().collectAsState(initial = emptyList())
+    val occurrences by occurrencesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    // remember: ohne würde jede Rekomposition einen neuen Flow liefern und das Sammeln neu starten.
+    val calendarsFlow = remember { app.repository.observeCalendars() }
+    val calendars by calendarsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val timeFormatter = remember { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.GERMAN) }
 
     Scaffold(
         topBar = {
             LargeTopAppBar(
                 title = {
-                    Text("${date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.GERMAN)}, ${date.dayOfMonth}.${date.monthValue}.${date.year}")
+                    Text(remember(date) { DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.GERMAN).format(date) })
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -93,7 +95,7 @@ fun DayAgendaScreen(
             }
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
-                items(occurrences, key = { it.calendarObjectId.toString() + it.startUtcMillis }) { occurrence ->
+                items(occurrences, key = { it.calendarObjectId.toString() + "_" + it.startUtcMillis }) { occurrence ->
                     OccurrenceRow(occurrence, timeFormatter, zone, onClick = { onOpenEvent(occurrence.calendarObjectId, occurrence.instanceMillis) })
                 }
             }

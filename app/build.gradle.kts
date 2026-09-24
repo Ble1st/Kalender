@@ -64,11 +64,9 @@ android {
                 enable = true
             }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = if (hasReleaseSigningSecrets) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            // Kein stiller Rückfall auf den Debug-Schlüssel mehr (Audit 2026-09-23, H8): ohne
+            // Secrets bleibt der Release-Build unsigniert, und verifyReleaseSigning unten bricht ab.
+            signingConfig = if (hasReleaseSigningSecrets) signingConfigs.getByName("release") else null
         }
     }
     compileOptions {
@@ -77,6 +75,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // Für BuildConfig.DEBUG (FLAG_SECURE nur in Release, siehe MainActivity).
+        buildConfig = true
     }
     packaging {
         resources {
@@ -85,6 +85,25 @@ android {
         }
     }
 }
+
+// Release-Artefakte nur mit echtem Signierschlüssel (Audit 2026-09-23, H8). Eigene Task vor
+// preReleaseBuild wie in Galerie/Warden: Debug-Builds und IDE-Sync laufen ohne Secrets weiter.
+val verifyReleaseSigning = tasks.register("verifyReleaseSigning") {
+    group = "verification"
+    description = "Prüft, dass die Release-Signing-Secrets gesetzt sind."
+    // Als lokale Kopie erfassen: der doLast-Block darf für den Configuration-Cache keine
+    // Referenz auf das Build-Skript selbst halten.
+    val signingAvailable = hasReleaseSigningSecrets
+    doLast {
+        if (!signingAvailable) {
+            throw GradleException(
+                "Release-Signing fehlt: KALENDER_KEYSTORE_PATH/_PASSWORD, KALENDER_KEY_ALIAS/_PASSWORD " +
+                    "als Umgebungsvariablen oder in app/keystore.properties setzen.",
+            )
+        }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyReleaseSigning) }
 
 dependencies {
     implementation(libs.androidx.core.ktx)

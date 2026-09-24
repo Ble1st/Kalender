@@ -268,7 +268,7 @@ object IcsCalendar {
                 recurrenceRemoved = true
             } else {
                 val keepDetails = oldRRule != null && oldRRule.recur.frequency.toRepeatRule() == draft.repeat
-                val parts = if (keepDetails) recurParts(oldRRule!!.value) else linkedMapOf("FREQ" to draft.repeat.name)
+                val parts = if (keepDetails && oldRRule != null) recurParts(oldRRule.value) else linkedMapOf("FREQ" to draft.repeat.name)
                 val until = draft.repeatUntilUtcMillis
                 if (until != null) {
                     parts.remove("COUNT")

@@ -69,7 +69,10 @@
     <string name="settings_export_ics">Alle Termine als ICS exportieren</string>
     <string name="settings_import_success">%1$d importiert, %2$d aktualisiert, %3$d übersprungen</string>
     <string name="settings_import_failed">Import fehlgeschlagen</string>
-    <string name="settings_export_success">%1$d Termine exportiert</string>
+    <plurals name="settings_export_success">
+        <item quantity="one">%1$d Termin exportiert</item>
+        <item quantity="other">%1$d Termine exportiert</item>
+    </plurals>
     <string name="settings_export_failed">Export fehlgeschlagen</string>
 
     <string name="sync_in_progress">Synchronisiere…</string>
@@ -77,12 +80,14 @@
     <string name="sync_error">Synchronisierung fehlgeschlagen</string>
     <string name="sync_conflict_notice">Konflikt erkannt: Server-Version übernommen, lokale Änderung verworfen</string>
 
-    <string name="cleartext_warning_title">Unverschlüsselte Verbindung</string>
-    <string name="cleartext_warning_body">Diese Server-Adresse verwendet HTTP statt HTTPS. Benutzername und Passwort würden unverschlüsselt übertragen. Nur fortsetzen, wenn der Server ausschließlich im eigenen, vertrauenswürdigen Netzwerk erreichbar ist.</string>
-    <string name="cleartext_warning_confirm">Trotzdem fortfahren</string>
-    <string name="cleartext_warning_cancel">Abbrechen</string>
-
     <string name="info_title">Was dieser Kalender bewusst anders macht</string>
     <string name="info_body">Kalender speichert Termine in einer eigenen verschlüsselten Datenbank statt im System-Kalenderspeicher. Dadurch können andere Apps nicht auf deine Termine zugreifen – im Gegenzug erscheinen sie auch nicht in fremden Kalender-Widgets oder beim Sprachassistenten. CalDAV-Zugangsdaten werden verschlüsselt gespeichert, die Verbindung sollte immer über HTTPS laufen.</string>
     <string name="info_close">Verstanden</string>
+    <string name="account_https_required">Nur verschlüsselte Verbindungen werden unterstützt. Bitte eine Adresse mit https:// eingeben.</string>
+    <string name="calendar_name_label">Name</string>
+    <string name="calendar_color_option">Farbe %1$d von %2$d</string>
+    <plurals name="month_event_count">
+        <item quantity="one">%d Termin</item>
+        <item quantity="other">%d Termine</item>
+    </plurals>
 </resources>

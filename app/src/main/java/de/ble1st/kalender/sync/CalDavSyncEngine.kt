@@ -37,11 +37,10 @@ class CalDavSyncEngine(private val database: AppDatabase, private val credential
         val password = credentialStore.getAccountPassword()
             ?: return SyncResult.Failure("Kein Passwort für das CalDAV-Konto gespeichert")
 
-        // cleartextConfirmed kommt bewusst aus dem gespeicherten Konto (an die aktuelle serverUrl
-        // gekoppelt) statt pauschal true anzunehmen – sonst würde ein Hintergrund-Sync Klartext-HTTP
-        // akzeptieren, das der Nutzer nie für diesen Server bestätigt hat.
+        // Ein früher mit http:// eingerichtetes Konto scheitert hier bewusst mit einer klaren
+        // Meldung (CalDavCleartextBlockedException) – Klartext ist nicht mehr vorgesehen.
         val client = try {
-            CalDavClient(CalDavConfig(account.serverUrl, account.username, password, account.cleartextConfirmed))
+            CalDavClient(CalDavConfig(account.serverUrl, account.username, password))
         } catch (e: Exception) {
             val result = SyncResult.Failure(e.message ?: "Verbindung konnte nicht aufgebaut werden")
             _lastSyncResult.value = result
@@ -70,7 +69,7 @@ class CalDavSyncEngine(private val database: AppDatabase, private val credential
             return SyncResult.Failure(it.message ?: "Auflisten fehlgeschlagen")
         }
         val localObjects = database.calendarObjectDao().forCalendar(calendar.id).filter { !it.deletedPendingSync }
-        val localByHref = localObjects.filter { it.href != null }.associateBy { it.href!! }
+        val localByHref = localObjects.mapNotNull { obj -> obj.href?.let { it to obj } }.toMap()
         val diff = EtagDiff.compute(localByHref.mapValues { it.value.etag }, remoteRefs)
 
         for (ref in diff.toFetch) {

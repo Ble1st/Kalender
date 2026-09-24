@@ -7,7 +7,9 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import de.ble1st.kalender.data.crypto.CredentialStore
-import net.sqlcipher.database.SupportFactory
+import android.util.Log
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import java.io.File
 
 @Database(
     entities = [CalDavAccountEntity::class, CalendarEntity::class, CalendarObjectEntity::class],
@@ -31,13 +33,39 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private const val TAG = "AppDatabase"
+        private const val DB_NAME = "kalender.db"
+
+        /**
+         * SQLCipher über `net.zetetic:sqlcipher-android` (Nachfolger der abgekündigten
+         * `android-database-sqlcipher`, Audit 2026-09-23, M4). Beide Bibliotheken sind SQLCipher 4 mit
+         * identischen Standardparametern (PBKDF2-HMAC-SHA512, 256 000 Iterationen, 4-KiB-Seiten), und
+         * die Passphrase wird in beiden Fällen als dieselben Roh-Bytes an `sqlite3_key` übergeben –
+         * eine mit der alten Bibliothek angelegte `kalender.db` öffnet daher ohne `cipher_migrate`.
+         * Die native Bibliothek lädt [de.ble1st.kalender.KalenderApp.onCreate].
+         */
         fun create(context: Context): AppDatabase {
             val passphrase = CredentialStore(context).getOrCreateDatabasePassphrase()
-            val factory = SupportFactory(passphrase)
-            return Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "kalender.db")
+            if (passphrase.newlyCreated) quarantineUnreadableDatabase(context)
+            val factory = SupportOpenHelperFactory(passphrase.bytes)
+            return Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, DB_NAME)
                 .openHelperFactory(factory)
                 .addMigrations(MIGRATION_1_2)
                 .build()
+        }
+
+        /** Gibt es schon eine Datenbankdatei, aber keine (lesbare) Passphrase mehr, ist sie mit der neuen
+         * nicht zu öffnen – Room würde bei jedem Start mit "file is not a database" abstürzen. Statt zu
+         * löschen, wird sie samt WAL/SHM beiseitegelegt; die Termine kommen beim nächsten Sync vom
+         * CalDAV-Server zurück, nur noch nicht hochgeladene lokale Änderungen gehen verloren. */
+        private fun quarantineUnreadableDatabase(context: Context) {
+            val db = context.getDatabasePath(DB_NAME)
+            if (!db.exists()) return
+            val suffix = ".unreadable-${System.currentTimeMillis()}"
+            for (file in listOf(db, File(db.path + "-wal"), File(db.path + "-shm"), File(db.path + "-journal"))) {
+                if (file.exists() && !file.renameTo(File(file.path + suffix))) file.delete()
+            }
+            Log.e(TAG, "Datenbank-Passphrase fehlte – bestehende $DB_NAME nach *$suffix verschoben, starte leer")
         }
     }
 }

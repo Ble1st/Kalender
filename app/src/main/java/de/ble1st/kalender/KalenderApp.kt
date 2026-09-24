@@ -13,8 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import net.sqlcipher.database.SQLiteDatabase
+import kotlinx.coroutines.launch
 
 class KalenderApp : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -31,9 +30,14 @@ class KalenderApp : Application() {
         System.setProperty("net.fortuna.ical4j.timezone.cache.impl", "net.fortuna.ical4j.util.MapTimeZoneCache")
         System.setProperty("net.fortuna.ical4j.timezone.update.enabled", "false")
         super.onCreate()
-        SQLiteDatabase.loadLibs(this)
-        val intervalMinutes = runBlocking { preferences.syncIntervalMinutes.first() }
-        SyncScheduler.schedulePeriodic(this, intervalMinutes)
+        // Native SQLCipher-Bibliothek aus net.zetetic:sqlcipher-android – muss vor dem ersten
+        // Datenbankzugriff geladen sein (ersetzt SQLiteDatabase.loadLibs der Altbibliothek).
+        System.loadLibrary("sqlcipher")
+        // Asynchron statt runBlocking: das erste DataStore-Lesen blockierte sonst den Main-Thread
+        // (ANR-Gefahr bei langsamem Speicher). WorkManager-Planung verträgt die kleine Verzögerung.
+        appScope.launch {
+            SyncScheduler.schedulePeriodic(this@KalenderApp, preferences.syncIntervalMinutes.first())
+        }
         ReminderNotifier(this).ensureChannel()
         reminderScheduler.rescheduleAsync()
     }

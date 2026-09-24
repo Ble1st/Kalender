@@ -13,9 +13,9 @@ data class CalDavAccountEntity(
     val principalUrl: String,
     val calendarHomeSetUrl: String,
     val displayName: String,
-    /** Nutzer hat Klartext-HTTP explizit für GENAU diese [serverUrl] bestätigt (Einrichtungsdialog).
-     * Wird beim Sync gelesen statt pauschal anzunehmen, damit ein Hintergrund-Sync niemals stärker
-     * vertraut als der Nutzer es beim Einrichten tatsächlich getan hat. */
+    /** Stillgelegt (Audit 2026-09-23, M6): Klartext-HTTP wird nicht mehr unterstützt und dieses Feld
+     * nirgends mehr gelesen. Die Spalte bleibt nur, damit bestehende Datenbanken (Schema v2) ohne
+     * weitere Migration unverändert öffnen; neue Konten schreiben immer false. */
     val cleartextConfirmed: Boolean = false,
 )
 

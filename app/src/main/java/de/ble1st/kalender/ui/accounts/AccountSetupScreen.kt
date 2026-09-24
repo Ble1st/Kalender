@@ -7,11 +7,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,13 +27,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.ble1st.kalender.R
 
@@ -43,12 +44,13 @@ fun AccountSetupScreen(
     onBack: () -> Unit,
     viewModel: AccountSetupViewModel = viewModel(),
 ) {
-    val existingAccount by viewModel.existingAccount.collectAsState()
+    val existingAccount by viewModel.existingAccount.collectAsStateWithLifecycle()
 
     LaunchedEffect(existingAccount) {
-        if (viewModel.serverUrl.isEmpty() && existingAccount != null) {
-            viewModel.serverUrl = existingAccount!!.serverUrl
-            viewModel.username = existingAccount!!.username
+        val account = existingAccount
+        if (viewModel.serverUrl.isEmpty() && account != null) {
+            viewModel.serverUrl = account.serverUrl
+            viewModel.username = account.username
         }
     }
 
@@ -77,6 +79,8 @@ fun AccountSetupScreen(
                 value = viewModel.serverUrl,
                 onValueChange = { viewModel.serverUrl = it },
                 label = { Text(stringResource(R.string.account_server_url_label)) },
+                placeholder = { Text("https://") },
+                singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -109,12 +113,9 @@ fun AccountSetupScreen(
                     stringResource(R.string.account_test_failed) + ": " + state.message,
                     color = MaterialTheme.colorScheme.error,
                 )
-                is AccountSetupViewModel.TestState.CleartextBlocked -> CleartextWarning(
-                    onConfirm = {
-                        viewModel.cleartextConfirmed = true
-                        viewModel.testAndDiscover()
-                    },
-                    onCancel = { viewModel.testState = AccountSetupViewModel.TestState.Idle },
+                AccountSetupViewModel.TestState.HttpsRequired -> Text(
+                    stringResource(R.string.account_https_required),
+                    color = MaterialTheme.colorScheme.error,
                 )
                 AccountSetupViewModel.TestState.Idle -> Unit
             }
@@ -122,14 +123,17 @@ fun AccountSetupScreen(
             if (viewModel.discoveredCalendars.isNotEmpty()) {
                 Text(stringResource(R.string.account_calendars_label), style = MaterialTheme.typography.titleMedium)
                 viewModel.discoveredCalendars.forEach { calendar ->
+                    val checked = calendar.url in viewModel.selectedCalendarUrls
+                    // Ganze Zeile als ein Umschalter (Role.Checkbox) statt nur des kleinen Kästchens –
+                    // größere Tippfläche und TalkBack liest Name + Zustand als eine Einheit vor.
                     ListItem(
                         headlineContent = { Text(calendar.displayName) },
-                        leadingContent = {
-                            Checkbox(
-                                checked = calendar.url in viewModel.selectedCalendarUrls,
-                                onCheckedChange = { viewModel.toggleCalendar(calendar.url) },
-                            )
-                        },
+                        leadingContent = { Checkbox(checked = checked, onCheckedChange = null) },
+                        modifier = Modifier.toggleable(
+                            value = checked,
+                            role = Role.Checkbox,
+                            onValueChange = { viewModel.toggleCalendar(calendar.url) },
+                        ),
                     )
                 }
                 Button(onClick = viewModel::save, modifier = Modifier.fillMaxWidth()) {
@@ -144,15 +148,4 @@ fun AccountSetupScreen(
             }
         }
     }
-}
-
-@Composable
-private fun CleartextWarning(onConfirm: () -> Unit, onCancel: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.cleartext_warning_title)) },
-        text = { Text(stringResource(R.string.cleartext_warning_body)) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.cleartext_warning_confirm)) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cleartext_warning_cancel)) } },
-    )
 }

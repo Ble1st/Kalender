@@ -35,7 +35,6 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.ble1st.kalender.R
 import de.ble1st.kalender.ical.RepeatRule
@@ -68,7 +68,7 @@ fun EventEditorScreen(
     viewModel: EventEditorViewModel = viewModel(),
 ) {
     viewModel.initialize(objectId, instanceMillis, defaultCalendarId, defaultDate)
-    val calendars by viewModel.calendars.collectAsState()
+    val calendars by viewModel.calendars.collectAsStateWithLifecycle()
     val isSaved = viewModel.isSaved
     val isDeleted = viewModel.isDeleted
     var showDeleteConfirm by remember { mutableStateOf(false) }

@@ -27,14 +27,14 @@ class AccountSetupViewModel(application: Application) : AndroidViewModel(applica
         data object Idle : TestState
         data object Testing : TestState
         data object Success : TestState
-        data class CleartextBlocked(val message: String) : TestState
+        /** http:// statt https:// – wird ohne Netzwerkversuch abgelehnt, siehe CalDavCleartextBlockedException. */
+        data object HttpsRequired : TestState
         data class Error(val message: String) : TestState
     }
 
     var serverUrl by mutableStateOf("")
     var username by mutableStateOf("")
     var password by mutableStateOf("")
-    var cleartextConfirmed by mutableStateOf(false)
     var testState by mutableStateOf<TestState>(TestState.Idle)
     var discoveredCalendars by mutableStateOf<List<CalDavCalendarInfo>>(emptyList())
     var selectedCalendarUrls by mutableStateOf<Set<String>>(emptySet())
@@ -48,9 +48,9 @@ class AccountSetupViewModel(application: Application) : AndroidViewModel(applica
         viewModelScope.launch {
             testState = TestState.Testing
             val client = try {
-                CalDavClient(CalDavConfig(serverUrl, username, password, cleartextConfirmed))
+                CalDavClient(CalDavConfig(serverUrl.trim(), username, password))
             } catch (e: CalDavCleartextBlockedException) {
-                testState = TestState.CleartextBlocked(e.message ?: "")
+                testState = TestState.HttpsRequired
                 return@launch
             } catch (e: Exception) {
                 testState = TestState.Error(e.message ?: "Ungültige Server-Adresse")
@@ -80,12 +80,12 @@ class AccountSetupViewModel(application: Application) : AndroidViewModel(applica
             val accountId = app.database.accountDao().upsert(
                 CalDavAccountEntity(
                     id = existingId,
-                    serverUrl = serverUrl,
+                    serverUrl = serverUrl.trim(),
                     username = username,
                     principalUrl = disc.principalUrl,
                     calendarHomeSetUrl = disc.calendarHomeSetUrl,
                     displayName = username,
-                    cleartextConfirmed = cleartextConfirmed,
+                    cleartextConfirmed = false,
                 ),
             )
             app.credentialStore.setAccountPassword(password)
