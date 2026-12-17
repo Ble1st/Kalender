@@ -47,12 +47,12 @@
             android:name=".reminder.ReminderSnoozeReceiver"
             android:exported="false" />
 
-        <!-- ReminderRescheduleReceiver muss exported bleiben, damit nur System-Broadcasts ihn
-             ausloesen; onReceive prueft die Action gegen eine feste Liste (ReminderReceivers.kt),
-             es wird nichts aus dem Intent uebernommen. NOSONAR (xml:S5320). -->
+        <!-- Nur System-Broadcasts (BOOT_COMPLETED, TIME_SET ...): nicht exportiert, damit keine
+             fremde App sie ausloesen kann; das System liefert sie trotzdem. onReceive prueft die
+             Action zusaetzlich gegen eine feste Liste (ReminderReceivers.kt). -->
         <receiver
             android:name=".reminder.ReminderRescheduleReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
