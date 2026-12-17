@@ -74,6 +74,9 @@
         <item quantity="other">%1$d Termine exportiert</item>
     </plurals>
     <string name="settings_export_failed">Export fehlgeschlagen</string>
+    <string name="lizenzen_title">Lizenzen</string>
+    <string name="lizenzen_eigene">Lizenz</string>
+    <string name="lizenzen_drittanbieter">Drittanbieter-Hinweise</string>
 
     <string name="sync_in_progress">Synchronisiere…</string>
     <string name="sync_success">Synchronisierung abgeschlossen</string>
