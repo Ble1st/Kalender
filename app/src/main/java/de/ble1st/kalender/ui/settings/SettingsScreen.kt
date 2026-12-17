@@ -66,7 +66,7 @@ private val CALENDAR_COLOR_OPTIONS = listOf(0xFF3B4291, 0xFFB23A54, 0xFF2E7D5B, 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpenAccountSetup: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onOpenAccountSetup: () -> Unit, onOpenLizenzen: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as KalenderApp
     val scope = rememberCoroutineScope()
@@ -218,6 +218,11 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAccountSetup: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.lizenzen_title)) },
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenLizenzen),
+            )
         }
     }
 

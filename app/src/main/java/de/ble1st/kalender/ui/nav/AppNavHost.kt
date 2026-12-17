@@ -10,6 +10,7 @@ import de.ble1st.kalender.ui.accounts.AccountSetupScreen
 import de.ble1st.kalender.ui.day.DayAgendaScreen
 import de.ble1st.kalender.ui.event.EventEditorScreen
 import de.ble1st.kalender.ui.month.MonthViewScreen
+import de.ble1st.kalender.ui.settings.LizenzScreen
 import de.ble1st.kalender.ui.settings.SettingsScreen
 import java.time.LocalDate
 
@@ -27,6 +28,7 @@ private object Routes {
     const val EVENT_EDIT = "event_edit/{objectId}?instanceMillis={instanceMillis}"
     const val ACCOUNT_SETUP = "account_setup"
     const val SETTINGS = "settings"
+    const val LIZENZEN = "lizenzen"
 
     /** -1 steht für „kein Vorkommen einer Serie geöffnet“ – Navigation-Compose kennt kein
      * nullable Long als Pfadargument. */
@@ -103,7 +105,11 @@ fun AppNavHost() {
             SettingsScreen(
                 onBack = { navController.popBackStack() },
                 onOpenAccountSetup = { navController.navigate(Routes.ACCOUNT_SETUP) },
+                onOpenLizenzen = { navController.navigate(Routes.LIZENZEN) },
             )
+        }
+        composable(Routes.LIZENZEN) {
+            LizenzScreen(onBack = { navController.popBackStack() })
         }
         composable(Routes.ACCOUNT_SETUP) {
             AccountSetupScreen(onBack = { navController.popBackStack() })
