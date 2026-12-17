@@ -52,7 +52,7 @@ class AccountSetupViewModel(application: Application) : AndroidViewModel(applica
             } catch (e: CalDavCleartextBlockedException) {
                 testState = TestState.HttpsRequired
                 return@launch
-            } catch (e: Exception) {
+            } catch (e: IllegalArgumentException) {
                 testState = TestState.Error(e.message ?: "Ungültige Server-Adresse")
                 return@launch
             }
