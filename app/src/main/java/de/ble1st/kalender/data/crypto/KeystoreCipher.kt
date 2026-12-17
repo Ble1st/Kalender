@@ -45,6 +45,9 @@ internal object KeystoreCipher {
 
     fun encrypt(plain: ByteArray): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
+        // Kein wiederverwendeter IV: der Cipher erzeugt je Aufruf einen frischen Zufalls-IV, der
+        // dem Chiffrat vorangestellt wird; decrypt() liest genau diesen IV wieder aus.
+        // nosemgrep: kotlin.lang.security.gcm-detection.gcm-detection
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         val iv = cipher.iv
         val cipherText = cipher.doFinal(plain)
@@ -59,6 +62,8 @@ internal object KeystoreCipher {
         val iv = combined.copyOfRange(0, IV_LENGTH_BYTES)
         val cipherText = combined.copyOfRange(IV_LENGTH_BYTES, combined.size)
         val cipher = Cipher.getInstance(TRANSFORMATION)
+        // IV stammt aus genau diesem Chiffrat (siehe encrypt), nicht aus einer Konstante.
+        // nosemgrep: kotlin.lang.security.gcm-detection.gcm-detection
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
         return cipher.doFinal(cipherText)
     }

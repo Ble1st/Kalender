@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import java.io.File
+import java.security.GeneralSecurityException
 import java.security.SecureRandom
 
 /**
@@ -66,8 +67,16 @@ class CredentialStore(context: Context) {
         val encoded = prefs.getString(key, null) ?: return null
         return try {
             KeystoreCipher.decrypt(encoded)
-        } catch (e: Exception) {
+        } catch (e: GeneralSecurityException) {
             Log.e(TAG, "Gespeicherter Wert '$key' nicht entschlüsselbar – wird verworfen", e)
+            prefs.edit().remove(key).commit()
+            null
+        } catch (e: IllegalStateException) {
+            Log.e(TAG, "Keystore-Schlüssel für '$key' nicht nutzbar – Wert wird verworfen", e)
+            prefs.edit().remove(key).commit()
+            null
+        } catch (e: IllegalArgumentException) {
+            Log.e(TAG, "Gespeicherter Wert '$key' ist beschädigt – wird verworfen", e)
             prefs.edit().remove(key).commit()
             null
         }
@@ -142,11 +151,13 @@ class CredentialStore(context: Context) {
         val LOCK = Any()
         const val PREFS_FILE = "kalender_secrets"
         const val KEY_DB_PASSPHRASE = "db_passphrase"
+        // nosemgrep: generic.secrets.gitleaks.hashicorp-tf-password.hashicorp-tf-password
         const val KEY_ACCOUNT_PASSWORD = "account_password"
         const val KEY_LEGACY_MIGRATED = "legacy_esp_migrated"
 
         const val LEGACY_PREFS_FILE = "kalender_credentials"
         const val LEGACY_KEY_DB_PASSPHRASE = "db_passphrase"
+        // nosemgrep: generic.secrets.gitleaks.hashicorp-tf-password.hashicorp-tf-password
         const val LEGACY_KEY_ACCOUNT_PASSWORD = "account_password"
     }
 }

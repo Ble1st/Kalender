@@ -1,5 +1,6 @@
 package de.ble1st.kalender.sync
 
+import de.ble1st.kalender.caldav.CalDavCleartextBlockedException
 import de.ble1st.kalender.caldav.CalDavClient
 import de.ble1st.kalender.caldav.CalDavConfig
 import de.ble1st.kalender.caldav.CalDavConflictException
@@ -41,8 +42,12 @@ class CalDavSyncEngine(private val database: AppDatabase, private val credential
         // Meldung (CalDavCleartextBlockedException) – Klartext ist nicht mehr vorgesehen.
         val client = try {
             CalDavClient(CalDavConfig(account.serverUrl, account.username, password))
-        } catch (e: Exception) {
-            val result = SyncResult.Failure(e.message ?: "Verbindung konnte nicht aufgebaut werden")
+        } catch (e: CalDavCleartextBlockedException) {
+            val result = SyncResult.Failure(e.message ?: "Klartext-HTTP ist nicht erlaubt")
+            _lastSyncResult.value = result
+            return result
+        } catch (e: IllegalArgumentException) {
+            val result = SyncResult.Failure(e.message ?: "Server-Adresse ist ungültig")
             _lastSyncResult.value = result
             return result
         }

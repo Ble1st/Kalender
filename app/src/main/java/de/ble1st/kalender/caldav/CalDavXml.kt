@@ -94,11 +94,13 @@ internal object CalDavXml {
         isNamespaceAware = true
         isXIncludeAware = false
         isExpandEntityReferences = false
+        // Die http://-Literale sind Feature-Namen der Parser-API, keine abgerufenen URLs – hier
+        // wird nichts unverschlüsselt übertragen (NOSONAR, xml:S5332).
         trySetFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true)
-        trySetFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-        trySetFeature("http://xml.org/sax/features/external-general-entities", false)
-        trySetFeature("http://xml.org/sax/features/external-parameter-entities", false)
-        trySetFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+        trySetFeature("http://apache.org/xml/features/disallow-doctype-decl", true) // NOSONAR
+        trySetFeature("http://xml.org/sax/features/external-general-entities", false) // NOSONAR
+        trySetFeature("http://xml.org/sax/features/external-parameter-entities", false) // NOSONAR
+        trySetFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) // NOSONAR
     }.newDocumentBuilder().parse(xml.byteInputStream())
 
     /** Manche Parser-Implementierungen kennen einzelne Features nicht – das darf die Härtung der
